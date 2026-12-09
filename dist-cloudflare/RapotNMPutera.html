@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="en" class="no-js">
+  
+<!-- Mirrored from lmpixels.com/demo/cvup/dark/2/blog-post-1.html by HTTrack Website Copier/3.x [XR&CO'2014], Wed, 24 Aug 2022 11:55:19 GMT -->
+<head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge"> 
+    <title>PSB NMB 232</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <meta name="description" content="Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai" />
+    <meta name="keywords" content="vcard, resposnive, retina, resume, jquery, css3, bootstrap, Material CV, portfolio" />
+    <meta name="author" content="Pondok Pesantren Nurul Muhibbin Barabai" />
+    <link rel="shortcut icon" href="50P.png">
+
+
+    <link rel="stylesheet" href="css/reset.css" type="text/css">
+    <link rel="stylesheet" href="css/bootstrap-grid.min.css" type="text/css">
+    <link rel="stylesheet" href="css/animations.css" type="text/css">
+    <link rel="stylesheet" href="css/owl.carousel.css" type="text/css">
+    <link rel="stylesheet" href="css/magnific-popup.css" type="text/css">
+    <link rel="stylesheet" href="css/main.css" type="text/css">
+    <link rel="stylesheet" href="css/admin.css" type="text/css">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@100..900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@400;700&display=swap" rel="stylesheet">
+
+
+    <style>
+        :root {
+            --primary-green: #4CAF50; /* Hijau utama */
+            --light-green: #E8F5E8; /* Hijau muda untuk latar */
+            --white: #FFFFFF; /* Putih */
+            --dark-green: #2E7D32; /* Hijau gelap untuk aksen */
+            --shadow: rgba(76, 175, 80, 0.2); /* Bayangan hijau */
+        }
+
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 {
+            font-family: 'Open Sans', sans-serif;
+            color: var(--white);
+            font-size: 4em;
+            text-align: center;
+            margin-bottom: 10px;
+            text-shadow: 1px 1px 2px var(--shadow);
+            animation: titleSlideUp 1.2s ease-out;
+        }
+
+        @keyframes titleSlideUp {
+            from { transform: translateY(100px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        p {
+            color: var(--light-green);
+            font-size: 1.1em;
+            text-align: center;
+            margin-bottom: 30px;
+            animation: fadeInUp 1s ease-out 0.5s both;
+        }
+
+        @keyframes fadeInUp {
+            from { opacity: 0; transform: translateY(30px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+
+
+        .spoiler {
+            margin: 20px 0;
+            padding: 15px 20px;
+            background-color: var(--primary-green);
+            color: var(--white);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.2em;
+            box-shadow: 0 2px 5px var(--shadow);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .spoiler::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
+            transition: left 0.5s;
+        }
+
+        .spoiler:hover::before {
+            left: 100%;
+        }
+
+        .spoiler:hover {
+            background-color: var(--dark-green);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 4px 10px var(--shadow);
+        }
+
+        .hidden {
+            display: none;
+            opacity: 0;
+            transform: scale(0.9);
+            transition: all 0.5s ease;
+        }
+
+        .hidden.show {
+            display: block;
+            opacity: 1;
+            transform: scale(1);
+            animation: galleryFadeIn 0.6s ease-out;
+        }
+
+        @keyframes galleryFadeIn {
+            from { opacity: 0; transform: translateY(20px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+
+        .gallery {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 15px;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: var(--light-green);
+            border-radius: 6px;
+            border: 1px solid var(--primary-green);
+        }
+
+        .gallery-item {
+            background-color: var(--white);
+            padding: 10px;
+            text-align: center;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px var(--shadow);
+            transition: all 0.3s ease;
+            animation: itemSlideIn 0.5s ease-out both;
+        }
+
+        .gallery-item:nth-child(1) { animation-delay: 0.1s; }
+        .gallery-item:nth-child(2) { animation-delay: 0.2s; }
+        .gallery-item:nth-child(3) { animation-delay: 0.3s; }
+        .gallery-item:nth-child(4) { animation-delay: 0.4s; }
+        .gallery-item:nth-child(5) { animation-delay: 0.5s; }
+        .gallery-item:nth-child(6) { animation-delay: 0.6s; }
+        .gallery-item:nth-child(7) { animation-delay: 0.7s; }
+        .gallery-item:nth-child(8) { animation-delay: 0.8s; }
+        .gallery-item:nth-child(9) { animation-delay: 0.9s; }
+        .gallery-item:nth-child(10) { animation-delay: 1s; }
+        .gallery-item:nth-child(11) { animation-delay: 1.1s; }
+        .gallery-item:nth-child(12) { animation-delay: 1.2s; }
+        .gallery-item:nth-child(13) { animation-delay: 1.3s; }
+        .gallery-item:nth-child(14) { animation-delay: 1.4s; }
+        .gallery-item:nth-child(15) { animation-delay: 1.5s; }
+
+
+
+        @keyframes itemSlideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .gallery-item:hover {
+            transform: scale(1.05) rotate(1deg);
+            box-shadow: 0 4px 15px var(--shadow);
+        }
+
+        a {
+            color: var(--dark-green);
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 1em;
+            display: block;
+            transition: color 0.3s ease;
+        }
+
+        a:hover {
+            color: var(--primary-green);
+            text-decoration: underline;
+        }
+
+        /* Responsivitas untuk mobile */
+        @media (max-width: 600px) {
+            .container {
+                padding: 20px;
+            }
+            h1 {
+                font-size: 2em;
+            }
+            .spoiler {
+                font-size: 1em;
+                padding: 12px 15px;
+            }
+            .gallery {
+                grid-template-columns: repeat(2, 1fr); /* 2 kolom di mobile untuk keterbacaan */
+                gap: 10px;
+            }
+        }
+    </style>
+
+
+  </head>
+
+  <body>
+    <!-- Animated Background -->
+    <div class="lm-animated-bg" style="background-image: url(img/main_bg_3.jpg);"></div>
+    <!-- /Animated Background -->
+
+    <!-- Loading animation -->
+    <div class="preloader">
+      <div class="preloader-animation">
+        <div class="dot dot-1"></div>
+        <div class="dot dot-2"></div>
+        <div class="dot dot-3"></div>
+      </div>
+      <svg xmlns="http://www.w3.org/2000/svg" version="1.1">
+        <defs>
+          <filter id="goo">
+            <feGaussianBlur in="SourceGraphic" stdDeviation="10" result="blur" />
+            <feColorMatrix in="blur" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 21 -7"/>
+          </filter>
+        </defs>
+      </svg>
+    </div>
+    <!-- /Loading animation -->
+
+    <div class="half-bg"></div>
+
+    <div class="page">
+      <div class="page-content">
+
+          <header id="site_header" class="header mobile-menu-hide">
+            <div class="header-content">
+              <div class="header-photo">
+                <img src="500P.png" alt="Pondok Pesantren Nurul Muhibbin Barabai">
+              </div>
+              <div class="header-titles">
+                <h4>Pondok Pesantren</h4>
+                <h2>Nurul Muhibbin Barabai</h2>                
+              </div>
+            </div>
+
+            <ul class="main-menu">
+              <li>
+                <a href="index.html#about-me" class="nav-anim">
+                  <span class="menu-icon lnr lnr-user"></span>
+                  <span class="link-text">Profil</span>
+                </a>
+              </li>
+              <li>
+                <a href="index.html#resume" class="nav-anim">
+                  <span class="menu-icon lnr lnr-map"></span>
+                  <span class="link-text">Sejarah</span>
+                </a>
+              </li>
+              <li>
+                <a href="index.html#portfolio" class="nav-anim">
+                  <span class="menu-icon lnr lnr-picture"></span>
+                  <span class="link-text">Galeri</span>
+                </a>
+              </li>
+              <li class="active">
+                <a href="index.html#blog" class="nav-anim">
+                  <span class="menu-icon lnr lnr-book"></span>
+                  <span class="link-text">Artikel</span>
+                </a>
+              </li>
+              <li>
+                <a href="index.html#contact" class="nav-anim">
+                  <span class="menu-icon lnr lnr-envelope"></span>
+                  <span class="link-text">Kontak</span>
+                </a>
+              </li>
+            </ul>
+
+            <div class="social-links">
+              <ul>
+                <li><a href="https://www.instagram.com/nurulmuhibbinputera_official/" target="_blank"><i class="fab fa-instagram"></i></a></li>
+                <li><a href="https://www.youtube.com/c/232NMTV" target="_blank"><i class="fab fa-youtube"></i></a></li>
+                <li><a href="https://www.facebook.com/232nmtv/" target="_blank"><i class="fab fa-facebook-f"></i></a></li>
+              </ul>
+            </div>
+
+            <div class="info-list">
+              <ul>
+                <li>
+                  <span class="value">+62 822 9999 0232</span>
+                </li>
+
+                <li>
+                  <span class="value">
+                    <a href="mailto:ppsnurulmuhibbin01@gmail.com">ppsnurulmuhibbin01@gmail.com</a></span>                
+                </li>
+              </ul>
+            </div>
+
+            <div class="header-buttons">
+              <a href="#admin-dashboard" data-admin-toggle="true" class="btn btn-primary">Menu Admin</a>
+            </div>
+
+            <div class="copyrights">© 2025 All rights reserved.</div>
+          </header>
+
+          <!-- Mobile Navigation -->
+          <div class="menu-toggle">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
+          <!-- End Mobile Navigation -->
+
+          <div class="content-area single-page-area">
+            <div class="single-page-content">
+
+              <article class="post">
+
+                <div class="post-thumbnail">
+                  <img src="img/blog/blog_post_1b.jpg" alt="image">
+                </div>
+
+                <div class="post-content">
+                  <!-- /Entry header -->
+                  <header class="entry-header">
+                    <!-- Entry meta -->
+                    <div class="entry-meta entry-meta-top">
+                      <span><a href="#" rel="category tag">Kegiatan</a></span>        
+                    </div>
+                    <!-- /Entry meta -->
+
+                    <h1 class="entry-title">PENGISIAN NILAI RAPOT</h1>
+                    <p>Nurul Muhibbin Putera
+                        <br>Tahun 2025 - 2026
+                    </p>
+
+                  </header>
+                  <!-- /Entry header -->
+
+                  <!-- Entry content -->
+                    <div class="spoiler" onclick="toggleSpoiler('kelas1')">Kelas 1</div>
+                        <div id="kelas1" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/11kXFby7y75YQ6UshiDLzjFFsKrlRxoHXeRgdPMphOJA/edit?usp=sharing" target="_blank" >1 A</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1Xd3gIn9JMPVqFaHzGznYOLuuheoxMd3eNZf1P0mKtiY/edit?usp=sharing" target="_blank" >1 B</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1GRpnvqmG4MfRHXeOCKMDF6ZIfLZILFZHg3CxnXETfAE/edit?usp=sharing" target="_blank" >1 C</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1P1q4XadRrd0ntLo_vYma6cn18kEzlNVWrUPsEKbepVI/edit?usp=sharing" target="_blank" >1 D</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1UnuLKWKks-B8kPMJSalFhKRwDJtPBFiRR0mScknmo6U/edit?usp=sharing" target="_blank" >1 E</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1Ww5jhQGMSvRZ2zLUy9U8mQDovZ5jRl7Y4mMPcdu7tTo/edit?usp=sharing" target="_blank" >1 F</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1fzHweqiS5DXk9vOxz-0SW_OrvE7p3ojPUZBxls84Tpg/edit?usp=sharing" target="_blank" >1 G</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1lr41kHywtB1vYrucJoE04BWZdI8ZEtIgC-hnSkYoi68/edit?usp=sharing" target="_blank" >1 H</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1xnUlYif7p-VEYWzzDBXLTiFnBDRRp_LstEKb6Fq2ltk/edit?usp=sharing" target="_blank" >YATAMA</a></div>
+                            </div>
+                        </div>
+                        
+                        <div class="spoiler" onclick="toggleSpoiler('kelas2')">Kelas 2</div>
+                        <div id="kelas2" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1uTZ0ChlY9HvUV7tQ6BOzwNOm8UVIH1pai0E7q5S_sNk/edit?usp=sharing" target="_blank" >2 A</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/10nedH6OcHwQkn2BzxcvQqeVub2nAELq7sqd7OQxd83c/edit?usp=sharing" target="_blank" >2 B</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1BIanOe-Sv9KvL8vMLBdb1r75AtY8Matqy3VOev4D5d4/edit?usp=sharing" target="_blank" >2 C</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1KMrG63p6VhHKWq2H69LyexP30m9b1rSSTlsiVkgSsZ4/edit?usp=sharing" target="_blank" >2 D</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1V0A_I1i0x9u2yW-BMvmzgrDbkCfvMObJHcOcFpdBciw/edit?usp=sharing" target="_blank" >2 E</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1XplvRK1VsD5XxXiZjCuRPD2q2iazY3dPi7yym9XImqE/edit?usp=sharing" target="_blank" >2 F</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1YXpOyiDHEuSeZYma0fqjeU9A0USOAnuLEvsOMpRgkHw/edit?usp=sharing" target="_blank" >2 G</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1k1M6ZxJenZGgpfrc5eU_xqAh936NVl1WvP0qTpb9DXs/edit?usp=sharing" target="_blank" >YATAMA</a></div>
+                            </div>
+                        </div>
+                        
+                        <div class="spoiler" onclick="toggleSpoiler('kelas3')">Kelas 3</div>
+                        <div id="kelas3" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1Nv0gJVyAGhqT4OpB8Aug5L4gRQoTXNqrwrjeSI7rDUI/edit?usp=sharing" target="_blank" >3 A</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/11evLwdI-dudavfw8rJN4aXkZrdOniIHGaaqEYiztVAo/edit?usp=sharing" target="_blank" >3 B</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1XGrjKc5YYXCbRgtBIw-YX2KWOdo6vd_WDrfWmrB6aF0/edit?usp=sharing" target="_blank" >3 C</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1ZoKVp0SB6MOeEJ_1cPX1MSO8q9P9_ST2fVL0r8R3OnI/edit?usp=sharing" target="_blank" >3 D</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1uXtigimEPPICni76eM6cr6o9rLoBnDgKZRyYn32LwvY/edit?usp=sharing" target="_blank" >3 E</a></div>
+                            </div>
+                        </div>
+                        
+                        <div class="spoiler" onclick="toggleSpoiler('kelas4')">Kelas 4</div>
+                        <div id="kelas4" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1ZQWR8HwxBBiOk_IkCAB22bvRwHrDDvn2uTNWFbFO8rg/edit?usp=sharing" target="_blank" >4 A</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1dzABi-j4azjcLw2OUIL9WdYRf3z0h9zCSWSWJQUzUJk/edit?usp=sharing" target="_blank" >4 B</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1nrQH2SMgVU0gfwi23XxjgAPyDbbKArnUuR8v9pe3MG4/edit?usp=sharing" target="_blank" >4 C</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1p8b-zwFeMq8nN-eTIadE-sQH_7tayvKCzPmiBV1z4So/edit?usp=sharing" target="_blank" >4 D</a></div>
+                            </div>
+                        </div>
+                        
+                        <div class="spoiler" onclick="toggleSpoiler('kelas5')">Kelas 5</div>
+                        <div id="kelas5" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1PWBniWILc61YK-TADSiQ-Z-f7pvWlIcAYGpBOtVi4UI/edit?usp=sharing" target="_blank" >5 A</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/14HTnVtRjprZejcWBiPJP1Uh69JcfTrQOEealI4SiIh0/edit?usp=sharing" target="_blank" >5 B</a></div>
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1gvFHakd75yiHWNPto73SpkBZ_ga4EPAyw7627XexnYM/edit?usp=sharing" target="_blank" >5 C</a></div>
+                            </div>
+                        </div>
+
+                        <div class="spoiler" onclick="toggleSpoiler('kelas6')">Kelas 6</div>
+                        <div id="kelas6" class="hidden">
+                            <div class="gallery">
+                                <div class="gallery-item"><a href="https://docs.google.com/spreadsheets/d/1N-ipXfNZKWbfjVOlUpZPwuCZOjct2YPz2ZXV2cvIzr0/edit?usp=sharing" target="_blank" >6</a></div>
+                            </div>
+                        </div>
+
+
+                    <script>
+                        function toggleSpoiler(id) {
+                            const element = document.getElementById(id);
+                            if (element.classList.contains('hidden')) {
+                                element.classList.remove('hidden');
+                                element.classList.add('show');
+                            } else {
+                                element.classList.add('hidden');
+                                element.classList.remove('show');
+                            }
+                        }
+                    </script>
+
+                  <!-- /Entry content -->
+    
+                  <div class="entry-meta entry-meta-bottom">
+                    <div class="date-author">
+                      <span class="entry-date">
+                        <a href="#" rel="bookmark">
+                          <i class="far fa-clock"></i> <span class="entry-date"> 01 Desember 2025</span></a>
+                          <a class="url fn n" href="https://docs.google.com/spreadsheets/d/1XykJ1TGofdctTYVME2za9GesoPxOzuX0ZB1qo7s8MKo/edit?usp=sharing" rel="author"> <i class="fas fa-user"></i> Abdussalam</a>
+                      </span>
+                    </div>
+      
+                  </div>
+
+                  <div class="post-tags">
+                    <div class="tags">
+                      <a href="#" rel="tag">Ustadz & Ustadzah</a>
+                      <a href="#" rel="tag">Kegiatan</a>
+                      <a href="#" rel="tag">Berita</a>
+                      <a href="#" rel="tag">Rapot</a>
+                    </div>
+                  </div>
+                </div>
+              </article>
+
+            </div>
+          </div>
+
+      </div>
+    </div>
+
+    <script src="js/jquery.min.js"></script>
+    <script src="js/modernizr.custom.js"></script>
+    <script src="js/animating.js"></script>
+
+    <script src="js/imagesloaded.pkgd.min.js"></script>
+    
+
+    <script src='js/isotope.pkgd.min.js'></script>
+    
+    <script src='js/owl.carousel.min.js'></script>
+    <script src="js/jquery.magnific-popup.min.js"></script>
+
+    <script src="js/validator.js"></script>
+    <script src="js/main.js"></script>
+    <script src="js/content-store.js"></script>
+    <script src="js/admin-cms.js"></script>
+  
+</body>
+
+</html>

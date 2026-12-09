@@ -1,0 +1,292 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import {
+  handleCmsRequest,
+  D1Database,
+  D1PreparedStatement,
+  D1Result,
+} from "./[[path]].js";
+
+class InMemoryD1 implements D1Database {
+  adminConfig: { id: number; password_hash: string; token_secret: string; updated_at: string } | null = null;
+  siteOverrides = new Map<string, { edit_key: string; item_type: string; payload_json: string; updated_at: string }>();
+  siteMeta = new Map<string, string>();
+  mediaAssets = new Map<string, { id: string; mime: string; size_bytes: number; data_base64: string; created_at: string }>();
+
+  prepare(query: string): D1PreparedStatement {
+    let params: unknown[] = [];
+    const execute = async <T = Record<string, unknown>>(): Promise<D1Result<T>> => {
+      const q = query.trim();
+      if (q.startsWith("CREATE TABLE")) {
+        return { success: true, results: [] };
+      }
+      if (q.startsWith("SELECT id, password_hash, token_secret, updated_at FROM admin_config")) {
+        return { success: true, results: (this.adminConfig ? [this.adminConfig] : []) as unknown as T[] };
+      }
+      if (q.startsWith("INSERT OR IGNORE INTO admin_config")) {
+        if (!this.adminConfig) {
+          this.adminConfig = {
+            id: 1,
+            password_hash: String(params[0]),
+            token_secret: String(params[1]),
+            updated_at: String(params[2]),
+          };
+        }
+        return { success: true };
+      }
+      if (q.startsWith("INSERT INTO admin_config")) {
+        this.adminConfig = {
+          id: 1,
+          password_hash: String(params[0]),
+          token_secret: String(params[1]),
+          updated_at: String(params[2]),
+        };
+        return { success: true };
+      }
+      if (q.startsWith("UPDATE admin_config SET password_hash")) {
+        if (this.adminConfig) {
+          this.adminConfig.password_hash = String(params[0]);
+          this.adminConfig.updated_at = String(params[1]);
+        }
+        return { success: true };
+      }
+      if (q.startsWith("SELECT value FROM site_meta")) {
+        const val = this.siteMeta.get(String(params[0]));
+        return { success: true, results: (val !== undefined ? [{ value: val }] : []) as unknown as T[] };
+      }
+      if (q.startsWith("INSERT INTO site_meta")) {
+        this.siteMeta.set(String(params[0]), String(params[1]));
+        return { success: true };
+      }
+      if (q.startsWith("SELECT edit_key, item_type, payload_json, updated_at FROM site_overrides")) {
+        return { success: true, results: Array.from(this.siteOverrides.values()) as unknown as T[] };
+      }
+      if (q.startsWith("DELETE FROM site_overrides")) {
+        this.siteOverrides.clear();
+        return { success: true };
+      }
+      if (q.startsWith("INSERT INTO site_overrides")) {
+        const editKey = String(params[0]);
+        this.siteOverrides.set(editKey, {
+          edit_key: editKey,
+          item_type: String(params[1]),
+          payload_json: String(params[2]),
+          updated_at: String(params[3]),
+        });
+        return { success: true };
+      }
+      if (q.startsWith("INSERT INTO media_assets")) {
+        const id = String(params[0]);
+        this.mediaAssets.set(id, {
+          id,
+          mime: String(params[1]),
+          size_bytes: Number(params[2]),
+          data_base64: String(params[3]),
+          created_at: String(params[4]),
+        });
+        return { success: true };
+      }
+      if (q.startsWith("SELECT id, mime, data_base64 FROM media_assets")) {
+        const row = this.mediaAssets.get(String(params[0]));
+        return { success: true, results: (row ? [row] : []) as unknown as T[] };
+      }
+      throw new Error(`Unhandled mock D1 query: ${q}`);
+    };
+
+    const stmt: D1PreparedStatement = {
+      bind(...values: unknown[]) {
+        params = values;
+        return stmt;
+      },
+      async first<T = Record<string, unknown>>() {
+        const res = await execute<T>();
+        return res.results?.[0] ?? null;
+      },
+      async all<T = Record<string, unknown>>() {
+        return execute<T>();
+      },
+      async run<T = Record<string, unknown>>() {
+        return execute<T>();
+      },
+    };
+    return stmt;
+  }
+
+  async batch<T = Record<string, unknown>>(statements: D1PreparedStatement[]): Promise<D1Result<T>[]> {
+    const out: D1Result<T>[] = [];
+    for (const st of statements) {
+      out.push(await st.run<T>());
+    }
+    return out;
+  }
+}
+
+describe("Cloudflare Pages D1 CMS handler", () => {
+  it("returns 503 when DB binding is not attached", async () => {
+    const res = await handleCmsRequest(new Request("https://example.com/api/cms?action=status"), {});
+    assert.equal(res.status, 503);
+    const json = (await res.json()) as { ok: boolean; d1Bound: boolean };
+    assert.equal(json.ok, false);
+    assert.equal(json.d1Bound, false);
+  });
+
+  it("handles first-run setup, PBKDF2 login, overrides sync, media upload, and password rotation", async () => {
+    const db = new InMemoryD1();
+    const env = { DB: db };
+
+    // 1. Initial status
+    const st1 = await (await handleCmsRequest(new Request("https://example.com/api/cms?action=status"), env)).json() as {
+      ok: boolean;
+      backend: string;
+      hasPassword: boolean;
+      authenticated: boolean;
+    };
+    assert.equal(st1.ok, true);
+    assert.equal(st1.backend, "cloudflare-d1");
+    assert.equal(st1.hasPassword, false);
+    assert.equal(st1.authenticated, false);
+
+    // 2. First-run setup
+    const setupRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "rahasia123" }),
+      }),
+      env
+    );
+    assert.equal(setupRes.status, 200);
+    const setupJson = (await setupRes.json()) as { ok: boolean; token: string };
+    assert.equal(setupJson.ok, true);
+    assert.ok(setupJson.token.includes("."));
+
+    // Second setup attempt must fail
+    const setupAgain = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "otherpassword" }),
+      }),
+      env
+    );
+    assert.equal(setupAgain.status, 409);
+
+    // 3. Rejects invalid password, accepts valid password
+    const badLogin = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "salah" }),
+      }),
+      env
+    );
+    assert.equal(badLogin.status, 401);
+
+    const goodLogin = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "rahasia123" }),
+      }),
+      env
+    );
+    assert.equal(goodLogin.status, 200);
+    const { token } = (await goodLogin.json()) as { token: string };
+
+    // 4. Rejects unauthenticated save, saves sanitized overrides with valid Bearer token
+    const unauthSave = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=content_save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ items: { "hero.title": { type: "text", text: "Hacker" } } }),
+      }),
+      env
+    );
+    assert.equal(unauthSave.status, 401);
+
+    const authSave = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=content_save", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          items: {
+            "hero.title": { type: "text", text: "Pondok Pesantren Modern" },
+            "hero.btn.daftar": { type: "link", href: "javascript:alert(1)", text: "Daftar" },
+          },
+        }),
+      }),
+      env
+    );
+    assert.equal(authSave.status, 200);
+
+    const getRes = await (
+      await handleCmsRequest(new Request("https://example.com/api/cms?action=content_get"), env)
+    ).json() as {
+      ok: boolean;
+      data: { items: Record<string, { text?: string }> };
+    };
+    assert.equal(getRes.ok, true);
+    assert.equal(getRes.data.items["hero.title"].text, "Pondok Pesantren Modern");
+    assert.equal(getRes.data.items["hero.btn.daftar"], undefined);
+
+    // 5. Upload compressed image to D1 and retrieve via /api/media/:id
+    const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);
+    const fd = new FormData();
+    fd.append("image", new File([pngBytes], "logo.png", { type: "image/png" }));
+    const upRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=upload", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+        body: fd,
+      }),
+      env
+    );
+    assert.equal(upRes.status, 200);
+    const upJson = (await upRes.json()) as { ok: boolean; url: string };
+    assert.ok(upJson.url.startsWith("api/media/img_"));
+
+    const mediaRes = await handleCmsRequest(new Request(`https://example.com/${upJson.url}`), env);
+    assert.equal(mediaRes.status, 200);
+    assert.equal(mediaRes.headers.get("Content-Type"), "image/png");
+    assert.equal(mediaRes.headers.get("X-Content-Type-Options"), "nosniff");
+    const returnedBytes = new Uint8Array(await mediaRes.arrayBuffer());
+    assert.deepEqual(Array.from(returnedBytes), Array.from(pngBytes));
+
+    // 6. Change password works and invalidates old password
+    const chgRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=change_password", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ currentPassword: "rahasia123", newPassword: "baru456" }),
+      }),
+      env
+    );
+    assert.equal(chgRes.status, 200);
+
+    const oldLogin = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "rahasia123" }),
+      }),
+      env
+    );
+    assert.equal(oldLogin.status, 401);
+
+    const newLogin = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "baru456" }),
+      }),
+      env
+    );
+    assert.equal(newLogin.status, 200);
+  });
+});

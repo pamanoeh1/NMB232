@@ -1,0 +1,1047 @@
+/* Modern OpenSID-Inspired Admin Dashboard Styles (Strictly Scoped to #psb-admin-backdrop) */
+#psb-admin-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: #ecf0f5;
+  color: #333333;
+  font-family: "Poppins", "Source Sans Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow: hidden;
+}
+
+#psb-admin-backdrop.open {
+  display: flex;
+  flex-direction: column;
+}
+
+#psb-admin-backdrop *,
+#psb-admin-backdrop *::before,
+#psb-admin-backdrop *::after {
+  box-sizing: border-box;
+}
+
+#psb-admin-backdrop h1,
+#psb-admin-backdrop h2,
+#psb-admin-backdrop h3,
+#psb-admin-backdrop h4,
+#psb-admin-backdrop h5 {
+  font-family: "Poppins", "Source Sans Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color: #2c3e50;
+  margin: 0;
+}
+
+#psb-admin-backdrop p {
+  margin: 0 0 10px;
+  color: #4b5563;
+  text-align: left;
+}
+
+#psb-admin-backdrop a {
+  color: #009a4c;
+  text-decoration: none;
+}
+
+#psb-admin-backdrop button {
+  box-shadow: none;
+  margin: 0;
+  font-family: inherit;
+  text-shadow: none;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+}
+
+/* Top Bar (matches OpenSID indigo-purple header) */
+.adm-topbar {
+  height: 50px;
+  min-height: 50px;
+  background: #5b529a;
+  color: #ffffff;
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+  z-index: 20;
+}
+
+.adm-brand {
+  width: 230px;
+  min-width: 230px;
+  background: #4e4588;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.2px;
+  color: #ffffff;
+  transition: width 0.2s ease, min-width 0.2s ease;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.adm-brand-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+}
+
+.adm-topbar-rest {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 0 0;
+  min-width: 0;
+}
+
+.adm-topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#psb-admin-backdrop .adm-burger {
+  width: 48px;
+  height: 50px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 0;
+}
+
+#psb-admin-backdrop .adm-burger:hover,
+#psb-admin-backdrop .adm-burger:focus {
+  background: rgba(0, 0, 0, 0.14);
+  border: 0;
+  color: #ffffff;
+}
+
+.adm-status-pill {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 280px;
+}
+
+.adm-status-pill.dirty {
+  background: #f39c12;
+  color: #ffffff;
+}
+
+.adm-status-pill.synced {
+  background: #00a65a;
+  color: #ffffff;
+}
+
+.adm-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#psb-admin-backdrop .adm-top-icon-btn {
+  height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-top-icon-btn:hover,
+#psb-admin-backdrop .adm-top-icon-btn:focus {
+  background: rgba(255, 255, 255, 0.16);
+  border: 0;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-top-close {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.18);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-top-close:hover,
+#psb-admin-backdrop .adm-top-close:focus {
+  background: #dd4b39;
+  border-color: #dd4b39;
+  color: #ffffff;
+}
+
+.adm-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.adm-user-avatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #00a65a;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+}
+
+/* Main Body Shell */
+.adm-shell {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  position: relative;
+}
+
+/* Left Dark Sidebar (#222d32 AdminLTE / OpenSID) */
+.adm-sidebar {
+  width: 230px;
+  min-width: 230px;
+  background: #222d32;
+  color: #b8c7ce;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  transition: width 0.2s ease, min-width 0.2s ease, transform 0.22s ease;
+  z-index: 15;
+}
+
+.adm-sidebar-panel {
+  padding: 14px 12px;
+  border-bottom: 1px solid #1a2226;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.adm-sidebar-logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #ffffff;
+  object-fit: cover;
+  border: 2px solid #00a65a;
+}
+
+.adm-sidebar-meta {
+  min-width: 0;
+}
+
+.adm-sidebar-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.adm-sidebar-online {
+  font-size: 11px;
+  color: #b8c7ce;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.adm-dot-online {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #00a65a;
+  display: inline-block;
+}
+
+.adm-nav-label {
+  padding: 10px 14px 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #6c8089;
+  background: #1a2226;
+}
+
+#psb-admin-backdrop .adm-nav-group-btn {
+  width: 100%;
+  background: #1e282c;
+  color: #ffffff;
+  border: 0;
+  border-left: 3px solid #3c8dbc;
+  border-radius: 0;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+}
+
+#psb-admin-backdrop .adm-nav-group-btn:hover,
+#psb-admin-backdrop .adm-nav-group-btn:focus {
+  background: #1e282c;
+  color: #ffffff;
+  border: 0;
+  border-left: 3px solid #00c0ef;
+}
+
+.adm-nav-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.adm-nav-group-title i {
+  width: 16px;
+  text-align: center;
+  color: #00c0ef;
+}
+
+.adm-nav-sublist {
+  background: #2c3b41;
+  padding: 4px 0;
+}
+
+.adm-nav-sublist.collapsed {
+  display: none;
+}
+
+#psb-admin-backdrop .adm-nav-item {
+  width: 100%;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: #8aa4af;
+  padding: 8px 14px 8px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  cursor: pointer;
+  text-align: left;
+}
+
+#psb-admin-backdrop .adm-nav-item:hover,
+#psb-admin-backdrop .adm-nav-item:focus {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.04);
+  border: 0;
+  border-left: 3px solid transparent;
+}
+
+#psb-admin-backdrop .adm-nav-item.active {
+  color: #ffffff;
+  background: rgba(0, 154, 76, 0.14);
+  border-left: 3px solid #00a65a;
+  font-weight: 500;
+}
+
+.adm-nav-item-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.adm-nav-item-left i {
+  width: 16px;
+  text-align: center;
+  font-size: 12.5px;
+}
+
+.adm-nav-item.active .adm-nav-item-left i {
+  color: #e74c3c;
+}
+
+.adm-nav-count {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: #1a2226;
+  color: #b8c7ce;
+}
+
+/* Sidebar Collapsed on Desktop */
+#psb-admin-backdrop.sidebar-collapsed .adm-brand {
+  width: 56px;
+  min-width: 56px;
+  padding: 0;
+}
+
+#psb-admin-backdrop.sidebar-collapsed .adm-brand-text,
+#psb-admin-backdrop.sidebar-collapsed .adm-brand-badge {
+  display: none;
+}
+
+#psb-admin-backdrop.sidebar-collapsed .adm-sidebar {
+  width: 0;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* Main Workspace Canvas */
+.adm-main {
+  flex: 1;
+  min-width: 0;
+  background: #ecf0f5;
+  overflow-y: auto;
+  padding: 16px 20px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.adm-page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-page-title {
+  font-size: 22px;
+  font-weight: 500;
+  color: #333333;
+}
+
+.adm-breadcrumb {
+  font-size: 12px;
+  color: #6b7280;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.adm-breadcrumb i {
+  color: #4b5563;
+}
+
+.adm-breadcrumb strong {
+  color: #333333;
+  font-weight: 500;
+}
+
+/* Alerts */
+.psb-adm-msg {
+  font-size: 13px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  display: none;
+  border-left: 4px solid transparent;
+}
+
+.psb-adm-msg.show {
+  display: block;
+}
+
+.psb-adm-msg.ok {
+  background: #dff0d8;
+  border-color: #00a65a;
+  color: #1e5b3a;
+}
+
+.psb-adm-msg.err {
+  background: #f2dede;
+  border-color: #dd4b39;
+  color: #8a2424;
+}
+
+/* Auth Box (clean light card centered inside workspace) */
+.adm-auth-card {
+  max-width: 460px;
+  width: 100%;
+  margin: 32px auto;
+  background: #ffffff;
+  border-top: 3px solid #00c0ef;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
+  padding: 24px;
+}
+
+.adm-auth-card h4 {
+  font-size: 18px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #2c3e50;
+}
+
+/* Two-column OpenSID Card Layout */
+.adm-workspace-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(295px, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.adm-card {
+  background: #ffffff;
+  border-radius: 4px;
+  border-top: 3px solid #00c0ef;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+}
+
+.adm-card.accent-green {
+  border-top-color: #00a65a;
+}
+
+.adm-card-head {
+  padding: 11px 15px;
+  border-bottom: 1px solid #f0f2f5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.adm-card-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: #333333;
+}
+
+#psb-admin-backdrop .adm-collapse-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #6b7280;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-collapse-btn:hover,
+#psb-admin-backdrop .adm-collapse-btn:focus {
+  background: #f3f4f6;
+  color: #111827;
+  border: 0;
+}
+
+.adm-card-body {
+  padding: 15px;
+}
+
+.adm-card.collapsed .adm-card-body {
+  display: none;
+}
+
+.adm-side-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Buttons inside Admin Cards */
+#psb-admin-backdrop .adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  border-radius: 3px;
+  border: 1px solid #d1d5db;
+  background: #f9fafb;
+  color: #374151;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-btn:hover,
+#psb-admin-backdrop .adm-btn:focus {
+  background: #e5e7eb;
+  border-color: #9ca3af;
+  color: #111827;
+}
+
+#psb-admin-backdrop .adm-btn.cyan {
+  background: #00c0ef;
+  border-color: #00acd6;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.cyan:hover,
+#psb-admin-backdrop .adm-btn.cyan:focus {
+  background: #00a7d0;
+  border-color: #0095ba;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.green {
+  background: #00a65a;
+  border-color: #008d4c;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.green:hover,
+#psb-admin-backdrop .adm-btn.green:focus {
+  background: #008d4c;
+  border-color: #007740;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.red {
+  background: #dd4b39;
+  border-color: #d73925;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.red:hover,
+#psb-admin-backdrop .adm-btn.red:focus {
+  background: #c23321;
+  border-color: #ac2925;
+  color: #ffffff;
+}
+
+#psb-admin-backdrop .adm-btn.sm {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+
+#psb-admin-backdrop .adm-btn.active {
+  background: #3c8dbc;
+  border-color: #367fa9;
+  color: #ffffff;
+}
+
+/* Toolbar & Item Picker */
+.adm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.adm-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.adm-search-wrap {
+  flex: 1;
+  min-width: 190px;
+  position: relative;
+}
+
+#psb-admin-backdrop .adm-input,
+#psb-admin-backdrop .adm-select,
+#psb-admin-backdrop .adm-textarea {
+  width: 100%;
+  border: 1px solid #d2d6de;
+  border-radius: 3px;
+  background: #ffffff;
+  color: #333333;
+  font-family: "Poppins", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  font-size: 13.5px;
+  padding: 7px 11px;
+  height: auto;
+  box-shadow: none;
+  outline: none;
+}
+
+#psb-admin-backdrop .adm-input:focus,
+#psb-admin-backdrop .adm-select:focus,
+#psb-admin-backdrop .adm-textarea:focus {
+  border-color: #3c8dbc;
+}
+
+#psb-admin-backdrop .adm-textarea {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.adm-item-picker {
+  border: 1px solid #dfe3ea;
+  border-radius: 3px;
+  background: #f9fafc;
+  max-height: 144px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.adm-picker-row {
+  padding: 8px 12px;
+  border-bottom: 1px solid #eceff4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.adm-picker-row:last-child {
+  border-bottom: 0;
+}
+
+.adm-picker-row:hover {
+  background: #eef4f9;
+}
+
+.adm-picker-row.selected {
+  background: #e1f3fb;
+  border-left: 3px solid #00c0ef;
+}
+
+.adm-picker-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.adm-picker-sub {
+  font-size: 11.5px;
+  color: #6b7280;
+  word-break: break-word;
+}
+
+.adm-tag {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 3px;
+  background: #e5e7eb;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.adm-tag.edited {
+  background: #d1fae5;
+  color: #065f46;
+  font-weight: 600;
+}
+
+/* Form Elements */
+.adm-field {
+  margin-bottom: 14px;
+}
+
+#psb-admin-backdrop .adm-field label {
+  display: block;
+  position: static;
+  font-size: 13px;
+  font-weight: 600;
+  color: #333333;
+  margin-bottom: 5px;
+  opacity: 1;
+}
+
+.adm-hint-danger {
+  font-size: 11.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #c7254e;
+  margin-top: 5px;
+}
+
+.adm-hint-muted {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 5px;
+}
+
+/* OpenSID-style Editor Toolbar */
+.adm-editor-box {
+  border: 1px solid #d2d6de;
+  border-radius: 3px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.adm-editor-menubar {
+  padding: 6px 10px;
+  border-bottom: 1px solid #eceff4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: #4b5563;
+  background: #fafafa;
+  flex-wrap: wrap;
+}
+
+.adm-editor-tools {
+  padding: 6px 8px;
+  border-bottom: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  background: #ffffff;
+}
+
+#psb-admin-backdrop .adm-tool-btn {
+  height: 28px;
+  min-width: 28px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #374151;
+  font-size: 12.5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-tool-btn:hover,
+#psb-admin-backdrop .adm-tool-btn:focus {
+  background: #eef2f7;
+  border-color: #d1d5db;
+  color: #111827;
+}
+
+.adm-tool-sep {
+  width: 1px;
+  height: 18px;
+  background: #e5e7eb;
+  margin: 0 3px;
+}
+
+.adm-editor-box .adm-textarea {
+  border: 0 !important;
+  border-radius: 0 !important;
+  padding: 10px 12px !important;
+  min-height: 132px !important;
+}
+
+.adm-editor-footer {
+  padding: 6px 10px;
+  border-top: 1px solid #eceff4;
+  background: #fafafa;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+/* Right Image Upload Card */
+.adm-img-preview-wrap {
+  border: 1px dashed #cbd5e1;
+  border-radius: 4px;
+  background: #f8fafc;
+  padding: 10px;
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.adm-img-preview {
+  max-width: 100%;
+  max-height: 170px;
+  border-radius: 3px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+.adm-upload-btn-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border-radius: 3px;
+  background: #00c0ef;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  margin-bottom: 6px;
+}
+
+.adm-upload-btn-label:hover {
+  background: #00a7d0;
+}
+
+/* Bottom Action Footer Bar */
+.adm-card-footer {
+  padding: 12px 15px;
+  background: #f9fafb;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Code blocks inside Cloudflare D1 guide */
+.adm-code-block {
+  background: #1e282c;
+  color: #e5e7eb;
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-x: auto;
+  margin: 6px 0 12px;
+  line-height: 1.5;
+}
+
+.adm-kv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.adm-kv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.adm-kv-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.adm-kv-key {
+  color: #6b7280;
+}
+
+.adm-kv-val {
+  color: #111827;
+  font-weight: 600;
+  text-align: right;
+  word-break: break-word;
+}
+
+/* Page Inspect Banner */
+.psb-inspect-banner {
+  display: none;
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10060;
+  background: #222d32;
+  border: 2px solid #00c0ef;
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 6px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  max-width: calc(100vw - 24px);
+}
+
+.psb-inspect-banner.active {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.psb-inspect-done-btn {
+  padding: 6px 12px;
+  font-size: 12.5px;
+  border-radius: 4px;
+  border: 0;
+  background: #00c0ef;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+body.psb-inspect-mode [data-edit-key] {
+  outline: 2px dashed rgba(0, 192, 239, 0.85) !important;
+  outline-offset: 2px;
+  cursor: crosshair !important;
+}
+
+body.psb-inspect-mode [data-edit-key]:hover {
+  outline: 2px solid #00a65a !important;
+  background-color: rgba(0, 192, 239, 0.16) !important;
+}
+
+/* Responsive Reflow for Tablet & Mobile */
+@media (max-width: 960px) {
+  .adm-workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .adm-brand {
+    width: auto;
+    min-width: 0;
+    padding: 0 12px;
+  }
+  .adm-status-pill,
+  .adm-user-pill,
+  .adm-hide-sm {
+    display: none;
+  }
+  .adm-sidebar {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    transform: translateX(-100%);
+    box-shadow: 4px 0 18px rgba(0, 0, 0, 0.3);
+  }
+  #psb-admin-backdrop.mobile-sidebar-open .adm-sidebar {
+    transform: translateX(0);
+    width: 230px;
+    min-width: 230px;
+  }
+  .adm-main {
+    padding: 12px;
+  }
+}

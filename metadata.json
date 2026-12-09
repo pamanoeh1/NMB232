@@ -1,5 +1,5 @@
 {
-  "name": "PSB NMB 232",
-  "description": "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai",
+  "name": "PSB NMB 232 - Pondok Pesantren Nurul Muhibbin Barabai",
+  "description": "Website resmi Pondok Pesantren Nurul Muhibbin Barabai (profil, sejarah, galeri, artikel, rapot, dan Admin Dashboard).",
   "requestFramePermissions": []
 }

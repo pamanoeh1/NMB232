@@ -1,0 +1,20 @@
+<IfModule mod_rewrite.c>
+RewriteEngine On
+# Forward Authorization header to PHP on shared hosting (InfinityFree / Apache CGI)
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+<FilesMatch "^(\.env|\.env\.example|\.htaccess|package\.json|package-lock\.json|tsconfig\.json|server\.ts)$">
+Order allow,deny
+Deny from all
+<IfModule mod_authz_core.c>
+Require all denied
+</IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+<FilesMatch "\.(css|js|jpg|jpeg|png|gif|webp|woff|woff2|svg|ico)$">
+Header set Cache-Control "public, max-age=604800"
+</FilesMatch>
+</IfModule>

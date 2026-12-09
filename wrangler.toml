@@ -1,0 +1,12 @@
+name = "psb-nmb-232"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist-cloudflare"
+
+# Binding Cloudflare D1 (Free Tier)
+# 1. Buat database: npx wrangler d1 create psb_nmb_db
+# 2. Ganti database_id di bawah dengan UUID dari output perintah di atas
+# 3. Terapkan tabel: npx wrangler d1 migrations apply psb_nmb_db --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "psb_nmb_db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
