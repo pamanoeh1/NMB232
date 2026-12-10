@@ -9,4 +9,4 @@ pages_build_output_dir = "dist-cloudflare"
 [[d1_databases]]
 binding = "DB"
 database_name = "psb_nmb_db"
-database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+database_id = "041976c7-0ab4-4e2d-9348-466cfe5ba580"
