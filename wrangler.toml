@@ -16,8 +16,8 @@ run_worker_first = ["/api/*"]
 # 2. Hapus tanda '#' pada blok di bawah lalu isi database_id dengan UUID dari output di atas
 # 3. Terapkan tabel: npx wrangler d1 migrations apply psb_nmb_db --remote
 #
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "psb_nmb_db"
-# database_id = "041976c7-0ab4-4e2d-9348-466cfe5ba580"
-# migrations_dir = "migrations"
+[[d1_databases]]
+binding = "DB"
+database_name = "psb_nmb_db"
+database_id = "041976c7-0ab4-4e2d-9348-466cfe5ba580"
+migrations_dir = "migrations"
