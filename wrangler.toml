@@ -19,5 +19,5 @@ run_worker_first = ["/api/*"]
 # [[d1_databases]]
 # binding = "DB"
 # database_name = "psb_nmb_db"
-# database_id = "TEMPEL_UUID_D1_ANDA_DI_SINI"
+# database_id = "041976c7-0ab4-4e2d-9348-466cfe5ba580"
 # migrations_dir = "migrations"
