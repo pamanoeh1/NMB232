@@ -24,6 +24,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@100..900&display=swap" rel="stylesheet">
+    <script>try{if(localStorage.getItem("psbnmb_theme")==="light"){document.documentElement.classList.add("theme-light")}}catch(e){}</script>
   </head>
 
   <body>
@@ -56,15 +57,21 @@
 
           <header id="site_header" class="header mobile-menu-hide">
             <div class="header-content">
-              <div class="header-lng">
-                <ul>
-                  <li>
-                    <a href="#" class="active">Id</a>
-                  </li>
-                  <li>
-                    <a href="#">En</a>
-                  </li>
-                </ul>
+              <div class="header-tools-bar">
+                <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-pressed="false" aria-label="Aktifkan mode terang" title="Aktifkan mode terang">
+                  <i class="fas fa-sun" aria-hidden="true"></i>
+                  <span class="theme-toggle-label">Mode Terang</span>
+                </button>
+                <div class="header-lng">
+                  <ul>
+                    <li>
+                      <a href="#" class="active">Id</a>
+                    </li>
+                    <li>
+                      <a href="#">En</a>
+                    </li>
+                  </ul>
+                </div>
               </div>
               <div class="header-photo">
                 <img src="500P.png" alt="Pondok Pesantren Nurul Muhibbin Barabai" data-edit-key="sidebar.logo" data-edit-type="image" data-edit-section="Sidebar" data-edit-label="Logo Pesantren">
@@ -113,19 +120,6 @@
                 <li><a href="https://www.instagram.com/nurulmuhibbinputera_official/" target="_blank" data-edit-key="sidebar.social.instagram" data-edit-type="link" data-edit-section="Sidebar" data-edit-label="Tautan Instagram"><i class="fab fa-instagram"></i></a></li>
                 <li><a href="https://www.youtube.com/c/232NMTV" target="_blank" data-edit-key="sidebar.social.youtube" data-edit-type="link" data-edit-section="Sidebar" data-edit-label="Tautan YouTube"><i class="fab fa-youtube"></i></a></li>
                 <li><a href="https://www.facebook.com/232nmtv/" target="_blank" data-edit-key="sidebar.social.facebook" data-edit-type="link" data-edit-section="Sidebar" data-edit-label="Tautan Facebook"><i class="fab fa-facebook-f"></i></a></li>
-              </ul>
-            </div>
-
-            <div class="info-list">
-              <ul>
-                <li>
-                  <span class="value" data-edit-key="sidebar.phone" data-edit-type="text" data-edit-section="Sidebar" data-edit-label="Nomor Telepon Sidebar">+62 822 9999 0232</span>
-                </li>
-
-                <li>
-                  <span class="value">
-                    <a href="mailto:ppsnurulmuhibbin01@gmail.com" data-edit-key="sidebar.email" data-edit-type="link" data-edit-section="Sidebar" data-edit-label="Email Sidebar">ppsnurulmuhibbin01@gmail.com</a></span>                
-                </li>
               </ul>
             </div>
 
@@ -472,6 +466,24 @@
                     </ul>
                   </div>
 
+                  <div class="site-search-wrap" role="search">
+                    <label for="resume-search" class="sr-only">Cari kitab, materi, atau sejarah</label>
+                    <div class="site-search-box">
+                      <i class="fas fa-search site-search-icon" aria-hidden="true"></i>
+                      <input type="search" id="resume-search" class="site-search-input" placeholder="Cari kitab, materi, atau sejarah..." autocomplete="off">
+                      <button type="button" id="resume-search-clear" class="site-search-clear" aria-label="Hapus pencarian sejarah" hidden>
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                      </button>
+                    </div>
+                    <div id="resume-search-status" class="site-search-status" aria-live="polite"></div>
+                  </div>
+                  <div id="resume-search-empty" class="site-search-empty" hidden>
+                    <p class="site-search-empty-text">Tidak ditemukan kitab atau informasi yang cocok dengan pencarian Anda.</p>
+                    <div class="site-search-empty-actions">
+                      <button type="button" id="resume-search-show-all" class="btn btn-primary btn-search-reset" hidden>Cari di Semua Kategori</button>
+                      <button type="button" id="resume-search-reset" class="btn btn-secondary btn-search-reset">Atur Ulang Pencarian</button>
+                    </div>
+                  </div>
 
               <div class="Teks_Sejarah">
         <div class="filterDiv Sejarah01">
@@ -1896,6 +1908,25 @@
                         </li>
                       </ul>
 
+                      <div class="site-search-wrap" role="search">
+                        <label for="blog-search" class="sr-only">Cari artikel pondok pesantren</label>
+                        <div class="site-search-box">
+                          <i class="fas fa-search site-search-icon" aria-hidden="true"></i>
+                          <input type="search" id="blog-search" class="site-search-input" placeholder="Cari judul, kategori, atau tanggal artikel..." autocomplete="off">
+                          <button type="button" id="blog-search-clear" class="site-search-clear" aria-label="Hapus pencarian artikel" hidden>
+                            <i class="fas fa-times" aria-hidden="true"></i>
+                          </button>
+                        </div>
+                        <div id="blog-search-status" class="site-search-status" aria-live="polite"></div>
+                      </div>
+                      <div id="blog-search-empty" class="site-search-empty" hidden>
+                        <p class="site-search-empty-text">Tidak ditemukan artikel yang cocok dengan pencarian Anda.</p>
+                        <div class="site-search-empty-actions">
+                          <button type="button" id="blog-search-show-all" class="btn btn-primary btn-search-reset" hidden>Cari di Semua Kategori</button>
+                          <button type="button" id="blog-search-reset" class="btn btn-secondary btn-search-reset">Atur Ulang Pencarian</button>
+                        </div>
+                      </div>
+
                       <div class="blog-masonry two-columns clearfix">
                         
                         <!-- Blog Post 4 -->
@@ -2051,7 +2082,7 @@
                     <p style="font-size: smaller;"><strong style="font-size: medium;">Catatan:</strong>
                       <br> <span data-edit-key="kontak.catatan" data-edit-type="text" data-edit-section="Kontak" data-edit-label="Catatan Peta">Kalau peta tidak muncul silahkan muat ulang halaman web.</span></p>
                     
-                    <p style="font-size: smaller;"><strong style="font-size: medium;">Pengisian rapot:</strong>
+                    <p id="pengisian-rapot-block" style="font-size: smaller;"><strong style="font-size: medium;">Pengisian rapot:</strong>
                       <br> Nurul Muhibbin Puteri <a href="RapotNMPuteri.html" target="_blank" data-edit-key="kontak.rapot.puteri" data-edit-type="link" data-edit-section="Kontak" data-edit-label="Tautan Rapot Puteri">di sini.</a>
                       <br> Nurul Muhibbin Putera <a href="RapotNMPutera.html" target="_blank" data-edit-key="kontak.rapot.putera" data-edit-type="link" data-edit-section="Kontak" data-edit-label="Tautan Rapot Putera">di sini.</a></p>
                   </div>
@@ -2076,6 +2107,8 @@
     <script src="js/jquery.magnific-popup.min.js"></script>
 
     <script src="js/validator.js"></script>
+    <script src="js/site-features.js"></script>
+    <script src="js/i18n-content.js"></script>
     <script src="js/main.js"></script>
     <script src="js/content-store.js"></script>
     <script src="js/admin-cms.js"></script>

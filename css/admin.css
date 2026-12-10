@@ -1045,3 +1045,125 @@ body.psb-inspect-mode [data-edit-key]:hover {
     padding: 12px;
   }
 }
+
+/* Extended Managers (Artikel, Galeri, Pengisian Rapot) */
+body.psb-inspect-mode .blog-masonry .item[data-article-id],
+body.psb-inspect-mode .portfolio-grid figure[data-gallery-id],
+body.psb-inspect-mode #pengisian-rapot-block {
+  outline: 2px dashed rgba(0, 192, 239, 0.78) !important;
+  outline-offset: 2px;
+  cursor: crosshair !important;
+}
+
+.adm-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.adm-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eef0f4;
+}
+
+.adm-picker-row-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-picker-thumb {
+  width: 44px;
+  height: 36px;
+  border-radius: 3px;
+  object-fit: cover;
+  border: 1px solid #d1d5db;
+  flex-shrink: 0;
+  background: #ffffff;
+}
+
+.adm-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.adm-preset-btn {
+  padding: 2px !important;
+  border: 1px solid #d1d5db !important;
+  border-radius: 3px !important;
+  background: #ffffff !important;
+  cursor: pointer;
+  overflow: hidden;
+  height: 38px;
+}
+
+.adm-preset-btn:hover {
+  border-color: #00c0ef !important;
+}
+
+.adm-preset-btn img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.adm-repeater-box {
+  border: 1px solid #dfe3ea;
+  border-radius: 4px;
+  background: #f9fafc;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.adm-repeater-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.adm-link-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.8fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.adm-rapot-contact-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1.1fr) minmax(90px, 0.65fr) minmax(0, 1.5fr) auto;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.adm-tag.deleted {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.adm-tag.new {
+  background: #dbeafe;
+  color: #1e40af;
+  font-weight: 600;
+}
+
+@media (max-width: 680px) {
+  .adm-form-row,
+  .adm-link-row,
+  .adm-rapot-contact-row {
+    grid-template-columns: 1fr;
+  }
+}
+

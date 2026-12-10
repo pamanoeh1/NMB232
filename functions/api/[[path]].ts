@@ -31,10 +31,84 @@ export interface ContentOverrideItem {
   alt?: string;
 }
 
+export interface ArticleRecord {
+  id: string;
+  sourceFile: string;
+  deleted: boolean;
+  title: string;
+  categoryKey: string;
+  categoryLabel: string;
+  date: string;
+  author: string;
+  image: string;
+  alt: string;
+  href: string;
+  bodyHtml: string;
+  tags: string[];
+}
+
+export interface GalleryRecord {
+  id: string;
+  deleted: boolean;
+  titlePrefix: string;
+  titleRest: string;
+  categoryKey: string;
+  categoryLabel: string;
+  mediaMode: "lightbox-image" | "lightbox-iframe" | "ajax" | "link";
+  image: string;
+  alt: string;
+  href: string;
+  popupTitle: string;
+}
+
+export interface RapotLinkRecord {
+  id: string;
+  deleted: boolean;
+  unitName: string;
+  linkText: string;
+  href: string;
+}
+
+export interface RapotPageClassLink {
+  id: string;
+  label: string;
+  href: string;
+}
+
+export interface RapotPageClass {
+  id: string;
+  name: string;
+  links: RapotPageClassLink[];
+}
+
+export interface RapotPageRecord {
+  title: string;
+  unitLabel: string;
+  yearLabel: string;
+  date: string;
+  author: string;
+  authorHref: string;
+  bannerImg: string;
+  category: string;
+  classes: RapotPageClass[];
+}
+
+export interface ContentCollections {
+  articles: ArticleRecord[];
+  gallery: GalleryRecord[];
+  rapotHeading: string;
+  rapotLinks: RapotLinkRecord[];
+  rapotPages: {
+    puteri?: RapotPageRecord;
+    putera?: RapotPageRecord;
+  };
+}
+
 export interface ContentPayload {
   version: number;
   updatedAt: string;
   items: Record<string, ContentOverrideItem>;
+  collections: ContentCollections;
 }
 
 interface AdminConfigRow {
@@ -239,11 +313,253 @@ export function isSafeUrl(url: string): boolean {
   return !trimmed.includes(":");
 }
 
+const VALID_ARTICLE_CATEGORIES: Record<string, string> = {
+  category_ui: "Berita",
+  category_design: "Kegiatan",
+  category_ecommerce: "Catatan",
+};
+
+const VALID_GALLERY_CATEGORIES: Record<string, string> = {
+  category_detailed: "Biografi",
+  "category_vimeo-videos": "Kegiatan",
+  category_mockups: "Bangunan",
+  category_soundcloud: "SoundCloud",
+  "category_youtube-videos": "YouTube Videos",
+};
+
+const VALID_GALLERY_MODES = new Set(["lightbox-image", "lightbox-iframe", "ajax", "link"]);
+
+function escapeAttr(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function sanitizeSafeHtml(html: string): string {
+  if (typeof html !== "string") return "";
+  let cleaned = html
+    .replace(/<script[\s\S]*?>[\s\S]*?<\/script>/gi, "")
+    .replace(/<style[\s\S]*?>[\s\S]*?<\/style>/gi, "")
+    .replace(/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/gi, "")
+    .replace(/<(object|embed|svg|form|meta|link)[^>]*>[\s\S]*?<\/\1>/gi, "")
+    .replace(/<(script|style|iframe|object|embed|svg|form|meta|link)[^>]*\/?>/gi, "");
+
+  const allowed = new Set([
+    "p", "br", "strong", "b", "em", "i", "u",
+    "ul", "ol", "li", "h3", "h4", "blockquote", "a",
+  ]);
+
+  cleaned = cleaned.replace(/<\/?([a-zA-Z0-9-]+)([^>]*)>/g, (full, rawTag: string, rawAttrs: string) => {
+    const tag = String(rawTag || "").toLowerCase();
+    const isClose = full.charAt(1) === "/";
+    if (!allowed.has(tag)) return "";
+    if (isClose) {
+      return tag === "br" ? "" : `</${tag}>`;
+    }
+    if (tag === "br") return "<br>";
+    if (tag === "a") {
+      const hrefMatch = String(rawAttrs || "").match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/i);
+      let href = hrefMatch ? (hrefMatch[1] || hrefMatch[2] || hrefMatch[3] || "").trim() : "";
+      if (!href || !isSafeUrl(href)) href = "#";
+      return `<a href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer">`;
+    }
+    return `<${tag}>`;
+  });
+
+  return cleaned.slice(0, 30000);
+}
+
+function sanitizeRapotPageRecord(raw: unknown): RapotPageRecord | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entry = raw as Record<string, unknown>;
+  let bannerImg = typeof entry.bannerImg === "string" ? entry.bannerImg.trim() : "";
+  if (bannerImg && !isSafeUrl(bannerImg)) bannerImg = "";
+  let authorHref = typeof entry.authorHref === "string" ? entry.authorHref.trim() : "";
+  if (authorHref && !isSafeUrl(authorHref)) authorHref = "";
+
+  const cleanClasses: RapotPageClass[] = [];
+  if (Array.isArray(entry.classes)) {
+    for (let i = 0; i < entry.classes.length && cleanClasses.length < 30; i++) {
+      const cls = entry.classes[i] as Record<string, unknown> | null;
+      if (!cls || typeof cls !== "object") continue;
+      const cid =
+        typeof cls.id === "string" && /^[a-zA-Z0-9_-]{1,60}$/.test(cls.id.trim())
+          ? cls.id.trim()
+          : `kelas_${i + 1}`;
+      const cname = typeof cls.name === "string" ? cls.name.trim().slice(0, 80) : "";
+      if (!cname) continue;
+      const cleanLinks: RapotPageClassLink[] = [];
+      if (Array.isArray(cls.links)) {
+        for (let j = 0; j < cls.links.length && cleanLinks.length < 40; j++) {
+          const lnk = cls.links[j] as Record<string, unknown> | null;
+          if (!lnk || typeof lnk !== "object") continue;
+          const lid =
+            typeof lnk.id === "string" && /^[a-zA-Z0-9_-]{1,60}$/.test(lnk.id.trim())
+              ? lnk.id.trim()
+              : `${cid}_${j + 1}`;
+          const label = typeof lnk.label === "string" ? lnk.label.trim().slice(0, 60) : "";
+          const href = typeof lnk.href === "string" ? lnk.href.trim() : "";
+          if (!label || (href && !isSafeUrl(href))) continue;
+          cleanLinks.push({ id: lid, label, href: href.slice(0, 1000) });
+        }
+      }
+      cleanClasses.push({ id: cid, name: cname, links: cleanLinks });
+    }
+  }
+
+  return {
+    title: typeof entry.title === "string" ? entry.title.trim().slice(0, 150) : "PENGISIAN NILAI RAPOT",
+    unitLabel: typeof entry.unitLabel === "string" ? entry.unitLabel.trim().slice(0, 150) : "",
+    yearLabel: typeof entry.yearLabel === "string" ? entry.yearLabel.trim().slice(0, 80) : "",
+    date: typeof entry.date === "string" ? entry.date.trim().slice(0, 80) : "",
+    author: typeof entry.author === "string" ? entry.author.trim().slice(0, 80) : "",
+    authorHref: authorHref.slice(0, 1000),
+    bannerImg: bannerImg.slice(0, 1000),
+    category: typeof entry.category === "string" ? entry.category.trim().slice(0, 60) : "Kegiatan",
+    classes: cleanClasses,
+  };
+}
+
+export function sanitizeCollections(raw: unknown): ContentCollections {
+  const col: ContentCollections = {
+    articles: [],
+    gallery: [],
+    rapotHeading: "",
+    rapotLinks: [],
+    rapotPages: {},
+  };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return col;
+  const src = raw as Record<string, unknown>;
+
+  if (Array.isArray(src.articles)) {
+    const seen = new Set<string>();
+    for (let i = 0; i < src.articles.length && col.articles.length < 100; i++) {
+      const entry = src.articles[i] as Record<string, unknown> | null;
+      if (!entry || typeof entry !== "object") continue;
+      const id = typeof entry.id === "string" ? entry.id.trim() : "";
+      if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id) || seen.has(id)) continue;
+      seen.add(id);
+      const catKey =
+        typeof entry.categoryKey === "string" && VALID_ARTICLE_CATEGORIES[entry.categoryKey]
+          ? entry.categoryKey
+          : "category_ui";
+      const catLabel =
+        typeof entry.categoryLabel === "string" && entry.categoryLabel.trim()
+          ? entry.categoryLabel.trim().slice(0, 40)
+          : VALID_ARTICLE_CATEGORIES[catKey];
+      let image = typeof entry.image === "string" ? entry.image.trim() : "";
+      if (image && !isSafeUrl(image)) image = "";
+      let href = typeof entry.href === "string" ? entry.href.trim() : "";
+      if (href && !isSafeUrl(href)) href = "";
+      let sourceFile = typeof entry.sourceFile === "string" ? entry.sourceFile.trim() : "";
+      if (sourceFile && !isSafeUrl(sourceFile)) sourceFile = "";
+      const tags: string[] = [];
+      if (Array.isArray(entry.tags)) {
+        for (let t = 0; t < entry.tags.length && tags.length < 15; t++) {
+          const ts = typeof entry.tags[t] === "string" ? entry.tags[t].trim().slice(0, 40) : "";
+          if (ts) tags.push(ts);
+        }
+      }
+      col.articles.push({
+        id,
+        sourceFile: sourceFile.slice(0, 120),
+        deleted: Boolean(entry.deleted),
+        title: typeof entry.title === "string" ? entry.title.trim().slice(0, 250) : "",
+        categoryKey: catKey,
+        categoryLabel: catLabel,
+        date: typeof entry.date === "string" ? entry.date.trim().slice(0, 80) : "",
+        author: typeof entry.author === "string" ? entry.author.trim().slice(0, 80) : "",
+        image: image.slice(0, 1000),
+        alt: typeof entry.alt === "string" ? entry.alt.trim().slice(0, 250) : "",
+        href: href.slice(0, 1000),
+        bodyHtml: typeof entry.bodyHtml === "string" ? sanitizeSafeHtml(entry.bodyHtml) : "",
+        tags,
+      });
+    }
+  }
+
+  if (Array.isArray(src.gallery)) {
+    const seen = new Set<string>();
+    for (let i = 0; i < src.gallery.length && col.gallery.length < 150; i++) {
+      const entry = src.gallery[i] as Record<string, unknown> | null;
+      if (!entry || typeof entry !== "object") continue;
+      const id = typeof entry.id === "string" ? entry.id.trim() : "";
+      if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id) || seen.has(id)) continue;
+      seen.add(id);
+      const catKey =
+        typeof entry.categoryKey === "string" && VALID_GALLERY_CATEGORIES[entry.categoryKey]
+          ? entry.categoryKey
+          : "category_mockups";
+      const catLabel =
+        typeof entry.categoryLabel === "string" && entry.categoryLabel.trim()
+          ? entry.categoryLabel.trim().slice(0, 40)
+          : VALID_GALLERY_CATEGORIES[catKey];
+      const rawMode = typeof entry.mediaMode === "string" ? entry.mediaMode : "lightbox-image";
+      const mediaMode = (VALID_GALLERY_MODES.has(rawMode) ? rawMode : "lightbox-image") as GalleryRecord["mediaMode"];
+      let image = typeof entry.image === "string" ? entry.image.trim() : "";
+      if (image && !isSafeUrl(image)) image = "";
+      let href = typeof entry.href === "string" ? entry.href.trim() : "";
+      if (href && !isSafeUrl(href)) href = "";
+      col.gallery.push({
+        id,
+        deleted: Boolean(entry.deleted),
+        titlePrefix: typeof entry.titlePrefix === "string" ? entry.titlePrefix.trim().slice(0, 80) : "",
+        titleRest: typeof entry.titleRest === "string" ? entry.titleRest.trim().slice(0, 180) : "",
+        categoryKey: catKey,
+        categoryLabel: catLabel,
+        mediaMode,
+        image: image.slice(0, 1000),
+        alt: typeof entry.alt === "string" ? entry.alt.trim().slice(0, 200) : "",
+        href: href.slice(0, 1000),
+        popupTitle: typeof entry.popupTitle === "string" ? entry.popupTitle.trim().slice(0, 250) : "",
+      });
+    }
+  }
+
+  if (typeof src.rapotHeading === "string") {
+    col.rapotHeading = src.rapotHeading.trim().slice(0, 120);
+  }
+
+  if (Array.isArray(src.rapotLinks)) {
+    const seen = new Set<string>();
+    for (let i = 0; i < src.rapotLinks.length && col.rapotLinks.length < 40; i++) {
+      const entry = src.rapotLinks[i] as Record<string, unknown> | null;
+      if (!entry || typeof entry !== "object") continue;
+      const id = typeof entry.id === "string" ? entry.id.trim() : "";
+      if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id) || seen.has(id)) continue;
+      const href = typeof entry.href === "string" ? entry.href.trim() : "";
+      if (href && !isSafeUrl(href)) continue;
+      seen.add(id);
+      col.rapotLinks.push({
+        id,
+        deleted: Boolean(entry.deleted),
+        unitName: typeof entry.unitName === "string" ? entry.unitName.trim().slice(0, 120) : "",
+        linkText: typeof entry.linkText === "string" ? entry.linkText.trim().slice(0, 80) : "di sini.",
+        href: href.slice(0, 1000),
+      });
+    }
+  }
+
+  if (src.rapotPages && typeof src.rapotPages === "object" && !Array.isArray(src.rapotPages)) {
+    const pages = src.rapotPages as Record<string, unknown>;
+    const puteri = sanitizeRapotPageRecord(pages.puteri);
+    if (puteri) col.rapotPages.puteri = puteri;
+    const putera = sanitizeRapotPageRecord(pages.putera);
+    if (putera) col.rapotPages.putera = putera;
+  }
+
+  return col;
+}
+
 export function sanitizeOverrides(raw: unknown): ContentPayload {
   const result: ContentPayload = {
     version: 1,
     updatedAt: new Date().toISOString(),
     items: {},
+    collections: sanitizeCollections(raw && typeof raw === "object" ? (raw as { collections?: unknown }).collections : null),
   };
   if (!raw || typeof raw !== "object") return result;
   const rawItems = (raw as { items?: unknown }).items;
@@ -334,6 +650,20 @@ async function loadContentFromD1(db: D1Database): Promise<ContentPayload> {
     .bind("overrides_updated_at")
     .first<{ value: string }>();
 
+  const collectionsRow = await db
+    .prepare("SELECT value FROM site_meta WHERE key = ?")
+    .bind("collections_json")
+    .first<{ value: string }>();
+
+  let parsedCollections: unknown = null;
+  if (collectionsRow?.value) {
+    try {
+      parsedCollections = JSON.parse(collectionsRow.value);
+    } catch {
+      parsedCollections = null;
+    }
+  }
+
   const rows = await db
     .prepare("SELECT edit_key, item_type, payload_json, updated_at FROM site_overrides")
     .all<{ edit_key: string; item_type: string; payload_json: string; updated_at: string }>();
@@ -346,7 +676,7 @@ async function loadContentFromD1(db: D1Database): Promise<ContentPayload> {
       // ignore corrupted row
     }
   }
-  const clean = sanitizeOverrides({ items: rawItems });
+  const clean = sanitizeOverrides({ items: rawItems, collections: parsedCollections });
   clean.updatedAt = metaRow?.value || "";
   return clean;
 }
@@ -359,6 +689,11 @@ async function saveContentToD1(db: D1Database, payload: ContentPayload): Promise
         "INSERT INTO site_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
       )
       .bind("overrides_updated_at", payload.updatedAt),
+    db
+      .prepare(
+        "INSERT INTO site_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value"
+      )
+      .bind("collections_json", JSON.stringify(payload.collections)),
   ];
 
   for (const [key, item] of Object.entries(payload.items)) {

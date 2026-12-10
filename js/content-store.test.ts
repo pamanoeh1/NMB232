@@ -6,17 +6,36 @@ const require = createRequire(import.meta.url);
 const store = require("./content-store.js") as {
   STORAGE_KEY: string;
   isSafeUrl: (url: string) => boolean;
+  sanitizeSafeHtml: (html: string) => string;
   sanitizePayload: (raw: unknown) => {
     version: number;
     updatedAt: string;
     dirty: boolean;
     items: Record<string, { type: string; text?: string; src?: string; href?: string; alt?: string }>;
+    collections: {
+      articles: Array<{ id: string; title: string; bodyHtml: string; href: string; image: string }>;
+      gallery: Array<{ id: string; titlePrefix: string; titleRest: string; href: string; image: string }>;
+      rapotHeading: string;
+      rapotLinks: Array<{ id: string; unitName: string; linkText: string; href: string }>;
+      rapotPages: { puteri?: { unitLabel: string; classes: Array<{ name: string; links: Array<{ label: string; href: string }> }> } };
+    };
   };
   mergeOverrides: (local: unknown, remote: unknown) => {
     version: number;
     updatedAt: string;
     dirty: boolean;
     items: Record<string, { type: string; text?: string; src?: string; href?: string; alt?: string }>;
+    collections: {
+      articles: Array<{ id: string; title: string; bodyHtml: string; href: string; image: string }>;
+      gallery: Array<{ id: string; titlePrefix: string; titleRest: string; href: string; image: string }>;
+      rapotHeading: string;
+      rapotLinks: Array<{ id: string; unitName: string; linkText: string; href: string }>;
+    };
+  };
+  getEffectiveRapotPage: (payload: unknown, unitKey: string) => {
+    title: string;
+    unitLabel: string;
+    classes: Array<{ name: string; links: Array<{ label: string; href: string }> }>;
   };
   extractBackgroundUrl: (bg: string) => string;
   formatBackgroundUrl: (url: string) => string;
@@ -52,6 +71,82 @@ describe("PsbContentStore", () => {
     assert.equal(clean.items["hero.cta"], undefined);
     assert.equal(clean.items["bad key with spaces"], undefined);
     assert.equal(clean.items["hero.photo"].src, "uploads/test.jpg");
+  });
+
+  it("strips dangerous script tags and javascript hrefs while preserving safe article formatting HTML", () => {
+    const sanitized = store.sanitizeSafeHtml(
+      '<p>Isi <strong>Penting</strong></p><script>alert(1)</script><a href="javascript:evil()" onclick="steal()">Bad</a><a href="https://example.com">Good</a><ul><li>Item 1</li></ul>'
+    );
+    assert.ok(sanitized.includes("<p>Isi <strong>Penting</strong></p>"));
+    assert.ok(!sanitized.includes("<script"));
+    assert.ok(!sanitized.includes("javascript:evil"));
+    assert.ok(!sanitized.includes("onclick"));
+    assert.ok(sanitized.includes('<a href="https://example.com" target="_blank" rel="noopener noreferrer">Good</a>'));
+    assert.ok(sanitized.includes("<ul><li>Item 1</li></ul>"));
+  });
+
+  it("sanitizes collections (articles, gallery, rapotLinks, rapotPages) and detects dirty collections in mergeOverrides", () => {
+    const merged = store.mergeOverrides(
+      {
+        updatedAt: "2026-02-01T00:00:00Z",
+        dirty: true,
+        items: {},
+        collections: {
+          articles: [
+            {
+              id: "art-1",
+              title: "Pengumuman Santri",
+              image: "img/blog/blog_post_1.jpg",
+              href: "javascript:evil()",
+              bodyHtml: "<p>Resmi</p><script>evil()</script>",
+            },
+          ],
+          gallery: [
+            {
+              id: "gal-1",
+              titlePrefix: "Bangunan",
+              titleRest: "Masjid Baru",
+              image: "img/portfolio/1.jpg",
+              href: "img/portfolio/1.jpg",
+            },
+          ],
+          rapotHeading: "Pengisian rapot resmi:",
+          rapotLinks: [
+            { id: "rapot-cabang", unitName: "Cabang Balangan", linkText: "di sini.", href: "https://docs.google.com/spreadsheets/1" },
+          ],
+          rapotPages: {
+            puteri: {
+              unitLabel: "Nurul Muhibbin Puteri",
+              classes: [
+                {
+                  id: "kelas1",
+                  name: "Kelas 1",
+                  links: [
+                    { id: "p-1a", label: "1 A", href: "https://docs.google.com/spreadsheets/a" },
+                    { id: "bad", label: "XSS", href: "javascript:alert(1)" },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      },
+      {
+        updatedAt: "2026-05-01T00:00:00Z",
+        dirty: false,
+        items: { "hero.title": { type: "text", text: "Server Baru" } },
+      }
+    );
+
+    assert.equal(merged.dirty, true);
+    assert.equal(merged.collections.articles.length, 1);
+    assert.equal(merged.collections.articles[0].href, "");
+    assert.equal(merged.collections.articles[0].bodyHtml, "<p>Resmi</p>");
+    assert.equal(merged.collections.gallery[0].titleRest, "Masjid Baru");
+    assert.equal(merged.collections.rapotLinks[0].unitName, "Cabang Balangan");
+    const rapotPuteri = store.getEffectiveRapotPage(merged, "puteri");
+    assert.equal(rapotPuteri.classes.length, 1);
+    assert.equal(rapotPuteri.classes[0].links.length, 1);
   });
 
   it("prefers dirty local edits over older/newer remote data until synced", () => {

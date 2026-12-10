@@ -9,7 +9,7 @@
     "build:cloudflare": "node scripts/build-cloudflare.mjs",
     "start": "NODE_ENV=production PORT=3000 node --import tsx server.ts",
     "lint": "tsc --noEmit",
-    "test": "tsx --test js/content-store.test.ts functions/api/cms.test.ts"
+    "test": "tsx --test js/content-store.test.ts js/site-features.test.ts js/i18n-content.test.ts functions/api/cms.test.ts"
   },
   "dependencies": {
     "@types/express": "^5.0.6",

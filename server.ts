@@ -3,6 +3,13 @@ import fs from "fs";
 import path from "path";
 import crypto from "crypto";
 import multer from "multer";
+import {
+  ContentOverrideItem,
+  ContentPayload,
+  sanitizeOverrides,
+} from "./functions/api/[[path]].js";
+
+export type { ContentOverrideItem };
 
 const ROOT_DIR = process.cwd();
 const DATA_DIR = path.resolve(ROOT_DIR, "data");
@@ -19,21 +26,6 @@ interface AuthState {
   passwordHash: string;
   tokenSecret: string;
   updatedAt: string;
-}
-
-export interface ContentOverrideItem {
-  type: "text" | "image" | "link";
-  label?: string;
-  text?: string;
-  src?: string;
-  href?: string;
-  alt?: string;
-}
-
-interface ContentPayload {
-  version: number;
-  updatedAt: string;
-  items: Record<string, ContentOverrideItem>;
 }
 
 function ensureDirs(): void {
@@ -135,72 +127,20 @@ function extractToken(req: Request): string {
   return typeof alt === "string" ? alt.trim() : "";
 }
 
-function isSafeUrl(url: string, allowDataImage = false): boolean {
-  const trimmed = url.trim();
-  if (!trimmed) return true;
-  if (/^(javascript|vbscript|data:text\/html)/i.test(trimmed)) return false;
-  if (allowDataImage && /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(trimmed)) {
-    return true;
-  }
-  if (/^data:/i.test(trimmed)) return false;
-  if (/^(https?:\/\/|mailto:|tel:|#|\/|\.)/i.test(trimmed)) return true;
-  // Relative path such as img/main_photo_1.jpg or RapotNMPutera.html
-  return !trimmed.includes(":");
-}
-
-function sanitizeOverrides(raw: unknown): ContentPayload {
-  const result: ContentPayload = {
-    version: 1,
-    updatedAt: new Date().toISOString(),
-    items: {},
-  };
-  if (!raw || typeof raw !== "object") return result;
-  const rawItems = (raw as { items?: unknown }).items;
-  if (!rawItems || typeof rawItems !== "object" || Array.isArray(rawItems)) {
-    return result;
-  }
-  for (const [key, val] of Object.entries(rawItems as Record<string, unknown>)) {
-    if (!/^[a-zA-Z0-9_.:-]{1,80}$/.test(key) || !val || typeof val !== "object") continue;
-    const item = val as Record<string, unknown>;
-    const type = item.type === "image" || item.type === "link" ? item.type : "text";
-    const clean: ContentOverrideItem = { type };
-    if (typeof item.label === "string") clean.label = item.label.slice(0, 120);
-    if (type === "text" && typeof item.text === "string") {
-      clean.text = item.text.slice(0, 10000);
-    }
-    if (type === "image" && typeof item.src === "string" && isSafeUrl(item.src, false)) {
-      clean.src = item.src.trim().slice(0, 1000);
-      if (typeof item.alt === "string") clean.alt = item.alt.slice(0, 300);
-    }
-    if (type === "link") {
-      if (typeof item.href === "string") {
-        if (!isSafeUrl(item.href, false)) continue;
-        clean.href = item.href.trim().slice(0, 1000);
-      }
-      if (typeof item.text === "string") {
-        clean.text = item.text.slice(0, 500);
-      }
-      if (typeof clean.href !== "string" && typeof clean.text !== "string") continue;
-    }
-    result.items[key] = clean;
-  }
-  return result;
-}
-
 function loadContent(): ContentPayload {
   ensureDirs();
   if (!fs.existsSync(CONTENT_FILE)) {
-    return { version: 1, updatedAt: "", items: {} };
+    return sanitizeOverrides(null);
   }
   try {
     const parsed = JSON.parse(fs.readFileSync(CONTENT_FILE, "utf8")) as Partial<ContentPayload>;
-    return {
-      version: parsed.version || 1,
-      updatedAt: parsed.updatedAt || "",
-      items: parsed.items || {},
-    };
+    const clean = sanitizeOverrides(parsed);
+    clean.updatedAt = typeof parsed.updatedAt === "string" ? parsed.updatedAt : "";
+    return clean;
   } catch {
-    return { version: 1, updatedAt: "", items: {} };
+    const empty = sanitizeOverrides(null);
+    empty.updatedAt = "";
+    return empty;
   }
 }
 
@@ -249,7 +189,7 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
 }
 
 const app = express();
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "4mb" }));
 
 // Block sensitive files & directories
 app.use((req: Request, res: Response, next: NextFunction) => {

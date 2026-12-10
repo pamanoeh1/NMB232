@@ -145,11 +145,283 @@ function isSafeUrl(string $url): bool {
     return strpos($trimmed, ':') === false;
 }
 
+function sanitizeSafeHtml(string $html): string {
+    $cleaned = preg_replace('/<script[\s\S]*?>[\s\S]*?<\/script>/i', '', $html) ?? '';
+    $cleaned = preg_replace('/<style[\s\S]*?>[\s\S]*?<\/style>/i', '', $cleaned) ?? '';
+    $cleaned = preg_replace('/<iframe[\s\S]*?>[\s\S]*?<\/iframe>/i', '', $cleaned) ?? '';
+    $cleaned = preg_replace('/<(object|embed|svg|form|meta|link)[^>]*>[\s\S]*?<\/\1>/i', '', $cleaned) ?? '';
+    $cleaned = preg_replace('/<(script|style|iframe|object|embed|svg|form|meta|link)[^>]*\/?>/i', '', $cleaned) ?? '';
+
+    $allowed = ['p', 'br', 'strong', 'b', 'em', 'i', 'u', 'ul', 'ol', 'li', 'h3', 'h4', 'blockquote', 'a'];
+    $cleaned = preg_replace_callback('/<\/?([a-zA-Z0-9-]+)([^>]*)>/', function ($m) use ($allowed) {
+        $full = $m[0];
+        $tag = strtolower($m[1]);
+        $attrs = $m[2] ?? '';
+        $isClose = strlen($full) > 1 && $full[1] === '/';
+        if (!in_array($tag, $allowed, true)) {
+            return '';
+        }
+        if ($isClose) {
+            return $tag === 'br' ? '' : '</' . $tag . '>';
+        }
+        if ($tag === 'br') {
+            return '<br>';
+        }
+        if ($tag === 'a') {
+            $href = '#';
+            if (preg_match('/\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))/i', $attrs, $hm)) {
+                $cand = trim($hm[1] !== '' ? $hm[1] : ($hm[2] !== '' ? $hm[2] : ($hm[3] ?? '')));
+                if ($cand !== '' && isSafeUrl($cand)) {
+                    $href = $cand;
+                }
+            }
+            return '<a href="' . htmlspecialchars($href, ENT_QUOTES, 'UTF-8') . '" target="_blank" rel="noopener noreferrer">';
+        }
+        return '<' . $tag . '>';
+    }, $cleaned) ?? '';
+
+    return substr($cleaned, 0, 30000);
+}
+
+function sanitizeRapotPageRecord($raw): ?array {
+    if (!is_array($raw)) {
+        return null;
+    }
+    $bannerImg = isset($raw['bannerImg']) && is_string($raw['bannerImg']) ? trim($raw['bannerImg']) : '';
+    if ($bannerImg !== '' && !isSafeUrl($bannerImg)) {
+        $bannerImg = '';
+    }
+    $authorHref = isset($raw['authorHref']) && is_string($raw['authorHref']) ? trim($raw['authorHref']) : '';
+    if ($authorHref !== '' && !isSafeUrl($authorHref)) {
+        $authorHref = '';
+    }
+    $classes = [];
+    if (isset($raw['classes']) && is_array($raw['classes'])) {
+        foreach ($raw['classes'] as $idx => $cls) {
+            if (count($classes) >= 30 || !is_array($cls)) {
+                continue;
+            }
+            $cid = isset($cls['id']) && is_string($cls['id']) && preg_match('/^[a-zA-Z0-9_-]{1,60}$/', trim($cls['id']))
+                ? trim($cls['id'])
+                : 'kelas_' . ((int)$idx + 1);
+            $cname = isset($cls['name']) && is_string($cls['name']) ? substr(trim($cls['name']), 0, 80) : '';
+            if ($cname === '') {
+                continue;
+            }
+            $links = [];
+            if (isset($cls['links']) && is_array($cls['links'])) {
+                foreach ($cls['links'] as $j => $lnk) {
+                    if (count($links) >= 40 || !is_array($lnk)) {
+                        continue;
+                    }
+                    $lid = isset($lnk['id']) && is_string($lnk['id']) && preg_match('/^[a-zA-Z0-9_-]{1,60}$/', trim($lnk['id']))
+                        ? trim($lnk['id'])
+                        : $cid . '_' . ((int)$j + 1);
+                    $label = isset($lnk['label']) && is_string($lnk['label']) ? substr(trim($lnk['label']), 0, 60) : '';
+                    $href = isset($lnk['href']) && is_string($lnk['href']) ? trim($lnk['href']) : '';
+                    if ($label === '' || ($href !== '' && !isSafeUrl($href))) {
+                        continue;
+                    }
+                    $links[] = ['id' => $lid, 'label' => $label, 'href' => substr($href, 0, 1000)];
+                }
+            }
+            $classes[] = ['id' => $cid, 'name' => $cname, 'links' => $links];
+        }
+    }
+    return [
+        'title' => isset($raw['title']) && is_string($raw['title']) ? substr(trim($raw['title']), 0, 150) : 'PENGISIAN NILAI RAPOT',
+        'unitLabel' => isset($raw['unitLabel']) && is_string($raw['unitLabel']) ? substr(trim($raw['unitLabel']), 0, 150) : '',
+        'yearLabel' => isset($raw['yearLabel']) && is_string($raw['yearLabel']) ? substr(trim($raw['yearLabel']), 0, 80) : '',
+        'date' => isset($raw['date']) && is_string($raw['date']) ? substr(trim($raw['date']), 0, 80) : '',
+        'author' => isset($raw['author']) && is_string($raw['author']) ? substr(trim($raw['author']), 0, 80) : '',
+        'authorHref' => substr($authorHref, 0, 1000),
+        'bannerImg' => substr($bannerImg, 0, 1000),
+        'category' => isset($raw['category']) && is_string($raw['category']) ? substr(trim($raw['category']), 0, 60) : 'Kegiatan',
+        'classes' => $classes,
+    ];
+}
+
+function sanitizeCollections($raw): array {
+    $validArticleCats = ['category_ui' => 'Berita', 'category_design' => 'Kegiatan', 'category_ecommerce' => 'Catatan'];
+    $validGalleryCats = [
+        'category_detailed' => 'Biografi',
+        'category_vimeo-videos' => 'Kegiatan',
+        'category_mockups' => 'Bangunan',
+        'category_soundcloud' => 'SoundCloud',
+        'category_youtube-videos' => 'YouTube Videos',
+    ];
+    $validGalleryModes = ['lightbox-image', 'lightbox-iframe', 'ajax', 'link'];
+
+    $col = [
+        'articles' => [],
+        'gallery' => [],
+        'rapotHeading' => '',
+        'rapotLinks' => [],
+        'rapotPages' => new stdClass(),
+    ];
+    if (!is_array($raw)) {
+        return $col;
+    }
+
+    if (isset($raw['articles']) && is_array($raw['articles'])) {
+        $seen = [];
+        foreach ($raw['articles'] as $entry) {
+            if (count($col['articles']) >= 100 || !is_array($entry)) {
+                continue;
+            }
+            $id = isset($entry['id']) && is_string($entry['id']) ? trim($entry['id']) : '';
+            if (!preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $id) || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $catKey = isset($entry['categoryKey']) && is_string($entry['categoryKey']) && isset($validArticleCats[$entry['categoryKey']])
+                ? $entry['categoryKey']
+                : 'category_ui';
+            $catLabel = isset($entry['categoryLabel']) && is_string($entry['categoryLabel']) && trim($entry['categoryLabel']) !== ''
+                ? substr(trim($entry['categoryLabel']), 0, 40)
+                : $validArticleCats[$catKey];
+            $image = isset($entry['image']) && is_string($entry['image']) ? trim($entry['image']) : '';
+            if ($image !== '' && !isSafeUrl($image)) {
+                $image = '';
+            }
+            $href = isset($entry['href']) && is_string($entry['href']) ? trim($entry['href']) : '';
+            if ($href !== '' && !isSafeUrl($href)) {
+                $href = '';
+            }
+            $sourceFile = isset($entry['sourceFile']) && is_string($entry['sourceFile']) ? trim($entry['sourceFile']) : '';
+            if ($sourceFile !== '' && !isSafeUrl($sourceFile)) {
+                $sourceFile = '';
+            }
+            $tags = [];
+            if (isset($entry['tags']) && is_array($entry['tags'])) {
+                foreach ($entry['tags'] as $t) {
+                    if (count($tags) >= 15) {
+                        break;
+                    }
+                    if (is_string($t) && trim($t) !== '') {
+                        $tags[] = substr(trim($t), 0, 40);
+                    }
+                }
+            }
+            $col['articles'][] = [
+                'id' => $id,
+                'sourceFile' => substr($sourceFile, 0, 120),
+                'deleted' => !empty($entry['deleted']),
+                'title' => isset($entry['title']) && is_string($entry['title']) ? substr(trim($entry['title']), 0, 250) : '',
+                'categoryKey' => $catKey,
+                'categoryLabel' => $catLabel,
+                'date' => isset($entry['date']) && is_string($entry['date']) ? substr(trim($entry['date']), 0, 80) : '',
+                'author' => isset($entry['author']) && is_string($entry['author']) ? substr(trim($entry['author']), 0, 80) : '',
+                'image' => substr($image, 0, 1000),
+                'alt' => isset($entry['alt']) && is_string($entry['alt']) ? substr(trim($entry['alt']), 0, 250) : '',
+                'href' => substr($href, 0, 1000),
+                'bodyHtml' => isset($entry['bodyHtml']) && is_string($entry['bodyHtml']) ? sanitizeSafeHtml($entry['bodyHtml']) : '',
+                'tags' => $tags,
+            ];
+        }
+    }
+
+    if (isset($raw['gallery']) && is_array($raw['gallery'])) {
+        $seen = [];
+        foreach ($raw['gallery'] as $entry) {
+            if (count($col['gallery']) >= 150 || !is_array($entry)) {
+                continue;
+            }
+            $id = isset($entry['id']) && is_string($entry['id']) ? trim($entry['id']) : '';
+            if (!preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $id) || isset($seen[$id])) {
+                continue;
+            }
+            $seen[$id] = true;
+            $catKey = isset($entry['categoryKey']) && is_string($entry['categoryKey']) && isset($validGalleryCats[$entry['categoryKey']])
+                ? $entry['categoryKey']
+                : 'category_mockups';
+            $catLabel = isset($entry['categoryLabel']) && is_string($entry['categoryLabel']) && trim($entry['categoryLabel']) !== ''
+                ? substr(trim($entry['categoryLabel']), 0, 40)
+                : $validGalleryCats[$catKey];
+            $mediaMode = isset($entry['mediaMode']) && is_string($entry['mediaMode']) && in_array($entry['mediaMode'], $validGalleryModes, true)
+                ? $entry['mediaMode']
+                : 'lightbox-image';
+            $image = isset($entry['image']) && is_string($entry['image']) ? trim($entry['image']) : '';
+            if ($image !== '' && !isSafeUrl($image)) {
+                $image = '';
+            }
+            $href = isset($entry['href']) && is_string($entry['href']) ? trim($entry['href']) : '';
+            if ($href !== '' && !isSafeUrl($href)) {
+                $href = '';
+            }
+            $col['gallery'][] = [
+                'id' => $id,
+                'deleted' => !empty($entry['deleted']),
+                'titlePrefix' => isset($entry['titlePrefix']) && is_string($entry['titlePrefix']) ? substr(trim($entry['titlePrefix']), 0, 80) : '',
+                'titleRest' => isset($entry['titleRest']) && is_string($entry['titleRest']) ? substr(trim($entry['titleRest']), 0, 180) : '',
+                'categoryKey' => $catKey,
+                'categoryLabel' => $catLabel,
+                'mediaMode' => $mediaMode,
+                'image' => substr($image, 0, 1000),
+                'alt' => isset($entry['alt']) && is_string($entry['alt']) ? substr(trim($entry['alt']), 0, 200) : '',
+                'href' => substr($href, 0, 1000),
+                'popupTitle' => isset($entry['popupTitle']) && is_string($entry['popupTitle']) ? substr(trim($entry['popupTitle']), 0, 250) : '',
+            ];
+        }
+    }
+
+    if (isset($raw['rapotHeading']) && is_string($raw['rapotHeading'])) {
+        $col['rapotHeading'] = substr(trim($raw['rapotHeading']), 0, 120);
+    }
+
+    if (isset($raw['rapotLinks']) && is_array($raw['rapotLinks'])) {
+        $seen = [];
+        foreach ($raw['rapotLinks'] as $entry) {
+            if (count($col['rapotLinks']) >= 40 || !is_array($entry)) {
+                continue;
+            }
+            $id = isset($entry['id']) && is_string($entry['id']) ? trim($entry['id']) : '';
+            if (!preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $id) || isset($seen[$id])) {
+                continue;
+            }
+            $href = isset($entry['href']) && is_string($entry['href']) ? trim($entry['href']) : '';
+            if ($href !== '' && !isSafeUrl($href)) {
+                continue;
+            }
+            $seen[$id] = true;
+            $col['rapotLinks'][] = [
+                'id' => $id,
+                'deleted' => !empty($entry['deleted']),
+                'unitName' => isset($entry['unitName']) && is_string($entry['unitName']) ? substr(trim($entry['unitName']), 0, 120) : '',
+                'linkText' => isset($entry['linkText']) && is_string($entry['linkText']) ? substr(trim($entry['linkText']), 0, 80) : 'di sini.',
+                'href' => substr($href, 0, 1000),
+            ];
+        }
+    }
+
+    if (isset($raw['rapotPages']) && is_array($raw['rapotPages'])) {
+        $pages = [];
+        if (isset($raw['rapotPages']['puteri'])) {
+            $cleanPuteri = sanitizeRapotPageRecord($raw['rapotPages']['puteri']);
+            if ($cleanPuteri !== null) {
+                $pages['puteri'] = $cleanPuteri;
+            }
+        }
+        if (isset($raw['rapotPages']['putera'])) {
+            $cleanPutera = sanitizeRapotPageRecord($raw['rapotPages']['putera']);
+            if ($cleanPutera !== null) {
+                $pages['putera'] = $cleanPutera;
+            }
+        }
+        if (count($pages) > 0) {
+            $col['rapotPages'] = $pages;
+        }
+    }
+
+    return $col;
+}
+
 function sanitizeOverrides($raw): array {
     $result = [
         'version' => 1,
         'updatedAt' => gmdate('c'),
         'items' => [],
+        'collections' => sanitizeCollections(is_array($raw) && isset($raw['collections']) ? $raw['collections'] : null),
     ];
     if (!is_array($raw) || !isset($raw['items']) || !is_array($raw['items'])) {
         return $result;
@@ -284,17 +556,22 @@ if ($method === 'POST' && $action === 'change_password') {
 }
 
 if ($method === 'GET' && $action === 'content_get') {
-    $data = ['version' => 1, 'updatedAt' => '', 'items' => new stdClass()];
+    $data = [
+        'version' => 1,
+        'updatedAt' => '',
+        'items' => new stdClass(),
+        'collections' => sanitizeCollections(null),
+    ];
     if (file_exists($contentFile)) {
         $raw = @file_get_contents($contentFile);
         $parsed = $raw ? json_decode($raw, true) : null;
         if (is_array($parsed)) {
+            $clean = sanitizeOverrides($parsed);
             $data = [
                 'version' => (int)($parsed['version'] ?? 1),
                 'updatedAt' => (string)($parsed['updatedAt'] ?? ''),
-                'items' => isset($parsed['items']) && is_array($parsed['items']) && count($parsed['items']) > 0
-                    ? $parsed['items']
-                    : new stdClass(),
+                'items' => count($clean['items']) > 0 ? $clean['items'] : new stdClass(),
+                'collections' => $clean['collections'],
             ];
         }
     }

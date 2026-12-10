@@ -216,6 +216,41 @@ describe("Cloudflare Pages D1 CMS handler", () => {
             "hero.title": { type: "text", text: "Pondok Pesantren Modern" },
             "hero.btn.daftar": { type: "link", href: "javascript:alert(1)", text: "Daftar" },
           },
+          collections: {
+            articles: [
+              {
+                id: "art-d1",
+                title: "Haul Akbar",
+                categoryKey: "category_ui",
+                categoryLabel: "Berita",
+                date: "10 Desember 2026",
+                author: "Admin",
+                image: "img/blog/blog_post_1.jpg",
+                bodyHtml: "<p>Isi resmi</p><script>alert(1)</script>",
+              },
+            ],
+            gallery: [
+              {
+                id: "gal-d1",
+                titlePrefix: "Gedung",
+                titleRest: "Asrama Baru",
+                categoryKey: "category_mockups",
+                mediaMode: "lightbox-image",
+                image: "img/portfolio/1.jpg",
+                href: "img/portfolio/1.jpg",
+              },
+            ],
+            rapotHeading: "Pengisian rapot online:",
+            rapotLinks: [
+              { id: "rapot-puteri", unitName: "Nurul Muhibbin Puteri", linkText: "buka di sini.", href: "RapotNMPuteri.html" },
+            ],
+            rapotPages: {
+              puteri: {
+                unitLabel: "Nurul Muhibbin Puteri",
+                classes: [{ id: "k1", name: "Kelas 1", links: [{ id: "r1", label: "1 A", href: "https://docs.google.com/spreadsheets/1" }] }],
+              },
+            },
+          },
         }),
       }),
       env
@@ -226,11 +261,26 @@ describe("Cloudflare Pages D1 CMS handler", () => {
       await handleCmsRequest(new Request("https://example.com/api/cms?action=content_get"), env)
     ).json() as {
       ok: boolean;
-      data: { items: Record<string, { text?: string }> };
+      data: {
+        items: Record<string, { text?: string }>;
+        collections: {
+          articles: Array<{ id: string; title: string; bodyHtml: string }>;
+          gallery: Array<{ id: string; titleRest: string }>;
+          rapotHeading: string;
+          rapotLinks: Array<{ id: string; linkText: string }>;
+          rapotPages: { puteri?: { classes: Array<{ name: string }> } };
+        };
+      };
     };
     assert.equal(getRes.ok, true);
     assert.equal(getRes.data.items["hero.title"].text, "Pondok Pesantren Modern");
     assert.equal(getRes.data.items["hero.btn.daftar"], undefined);
+    assert.equal(getRes.data.collections.articles[0].title, "Haul Akbar");
+    assert.equal(getRes.data.collections.articles[0].bodyHtml, "<p>Isi resmi</p>");
+    assert.equal(getRes.data.collections.gallery[0].titleRest, "Asrama Baru");
+    assert.equal(getRes.data.collections.rapotHeading, "Pengisian rapot online:");
+    assert.equal(getRes.data.collections.rapotLinks[0].linkText, "buka di sini.");
+    assert.equal(getRes.data.collections.rapotPages.puteri?.classes[0].name, "Kelas 1");
 
     // 5. Upload compressed image to D1 and retrieve via /api/media/:id
     const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);

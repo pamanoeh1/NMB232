@@ -12,12 +12,26 @@
   var backendHasPassword = false;
   var localUnlocked = false;
 
-  var currentView = "content"; // "content" | "sync" | "security" | "cloudflare"
+  var currentView = "articles"; // "articles" | "gallery" | "rapot" | "content" | "sync" | "security" | "cloudflare"
   var activeSection = "all";
   var filterType = "all";
   var searchQuery = "";
   var selectedKey = "";
   var inspectMode = false;
+
+  var selectedArticleId = "";
+  var articleSearchQuery = "";
+  var articleCatFilter = "all";
+  var artEditorHistory = [];
+  var artEditorHistoryIndex = -1;
+
+  var selectedGalleryId = "";
+  var gallerySearchQuery = "";
+  var galleryCatFilter = "all";
+
+  var rapotSubTab = "links"; // "links" | "puteri" | "putera"
+  var rapotLinksDraft = null;
+  var rapotPageDrafts = { puteri: null, putera: null };
 
   var sidebarCollapsed = false;
   var mobileSidebarOpen = false;
@@ -30,6 +44,9 @@
   var editorFontArabic = false;
 
   var state = store.loadFromStorage(safeStorage());
+  if (!state.collections) {
+    state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {} };
+  }
 
   function safeStorage() {
     try {
@@ -291,9 +308,47 @@
 
     document.addEventListener("click", function (ev) {
       if (!inspectMode) return;
-      var target = ev.target && ev.target.closest ? ev.target.closest("[data-edit-key]") : null;
-      if (!target) return;
+      if (!ev.target || !ev.target.closest) return;
       if (ev.target.closest("#psb-inspect-banner") || ev.target.closest("#psb-admin-backdrop")) return;
+
+      var rapotBlock = ev.target.closest("#pengisian-rapot-block");
+      if (rapotBlock) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        currentView = "rapot";
+        rapotSubTab = "links";
+        rapotLinksDraft = null;
+        enableInspectMode(false);
+        openDashboard();
+        return;
+      }
+
+      var artCard = ev.target.closest(".blog-masonry .item[data-article-id]");
+      if (artCard) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        selectedArticleId = artCard.getAttribute("data-article-id") || "";
+        currentView = "articles";
+        artEditorHistory = [];
+        artEditorHistoryIndex = -1;
+        enableInspectMode(false);
+        openDashboard();
+        return;
+      }
+
+      var galCard = ev.target.closest(".portfolio-grid figure[data-gallery-id]");
+      if (galCard) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        selectedGalleryId = galCard.getAttribute("data-gallery-id") || "";
+        currentView = "gallery";
+        enableInspectMode(false);
+        openDashboard();
+        return;
+      }
+
+      var target = ev.target.closest("[data-edit-key]");
+      if (!target) return;
       ev.preventDefault();
       ev.stopPropagation();
       selectedKey = target.getAttribute("data-edit-key") || "";
@@ -326,10 +381,34 @@
     }
   }
 
+  function ensureCollectionsState() {
+    if (!state.collections || typeof state.collections !== "object") {
+      state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {} };
+    }
+    if (!Array.isArray(state.collections.articles)) state.collections.articles = [];
+    if (!Array.isArray(state.collections.gallery)) state.collections.gallery = [];
+    if (typeof state.collections.rapotHeading !== "string") state.collections.rapotHeading = "";
+    if (!Array.isArray(state.collections.rapotLinks)) state.collections.rapotLinks = [];
+    if (!state.collections.rapotPages || typeof state.collections.rapotPages !== "object") state.collections.rapotPages = {};
+  }
+
+  function getTotalChangeCount() {
+    ensureCollectionsState();
+    var c = state.collections;
+    var count = Object.keys(state.items || {}).length;
+    count += c.articles.length;
+    count += c.gallery.length;
+    count += c.rapotLinks.length;
+    if (c.rapotHeading) count += 1;
+    if (c.rapotPages.puteri) count += 1;
+    if (c.rapotPages.putera) count += 1;
+    return count;
+  }
+
   function updateStatusBadge() {
     var badge = document.getElementById("psb-adm-status-badge");
     if (!badge) return;
-    var count = Object.keys(state.items || {}).length;
+    var count = getTotalChangeCount();
     var targetLabel = getBackendLabel();
     if (state.dirty) {
       badge.className = "adm-status-pill dirty";
@@ -418,7 +497,23 @@
     }
 
     var secData = getSectionsFromCatalog(catalog);
+    var activeArticlesCount = store.getEffectiveArticles(document, state).filter(function (a) { return !a.deleted; }).length;
+    var activeGalleryCount = store.getEffectiveGallery(document, state).filter(function (g) { return !g.deleted; }).length;
+    var activeRapotCount = store.getEffectiveRapotLinks(document, state).links.filter(function (r) { return !r.deleted; }).length;
+
     var webItemsHtml =
+      '<button type="button" class="adm-nav-item ' + (currentView === "articles" ? "active" : "") + '" data-nav-view="articles">' +
+      '  <span class="adm-nav-item-left"><i class="fas fa-newspaper"></i><span>Kelola Artikel</span></span>' +
+      '  <span class="adm-nav-count">' + activeArticlesCount + '</span>' +
+      '</button>' +
+      '<button type="button" class="adm-nav-item ' + (currentView === "gallery" ? "active" : "") + '" data-nav-view="gallery">' +
+      '  <span class="adm-nav-item-left"><i class="fas fa-images"></i><span>Kelola Galeri</span></span>' +
+      '  <span class="adm-nav-count">' + activeGalleryCount + '</span>' +
+      '</button>' +
+      '<button type="button" class="adm-nav-item ' + (currentView === "rapot" ? "active" : "") + '" data-nav-view="rapot">' +
+      '  <span class="adm-nav-item-left"><i class="fas fa-file-signature"></i><span>Pengisian Rapot</span></span>' +
+      '  <span class="adm-nav-count">' + activeRapotCount + '</span>' +
+      '</button>' +
       '<button type="button" class="adm-nav-item ' + (currentView === "content" && activeSection === "all" ? "active" : "") + '" data-nav-view="content" data-nav-section="all">' +
       '  <span class="adm-nav-item-left"><i class="fas fa-layer-group"></i><span>Semua Konten</span></span>' +
       '  <span class="adm-nav-count">' + catalog.length + '</span>' +
@@ -507,7 +602,16 @@
 
     var viewTitle = "Form Sunting Konten";
     var crumbTail = activeSection === "all" ? "Semua Konten" : activeSection;
-    if (currentView === "sync") {
+    if (currentView === "articles") {
+      viewTitle = "Kelola Artikel Website";
+      crumbTail = "Artikel";
+    } else if (currentView === "gallery") {
+      viewTitle = "Kelola Galeri Foto & Media";
+      crumbTail = "Galeri";
+    } else if (currentView === "rapot") {
+      viewTitle = "Kelola Pengisian Rapot";
+      crumbTail = "Pengisian Rapot";
+    } else if (currentView === "sync") {
       viewTitle = "Sinkronisasi & Cadangan";
       crumbTail = "Sinkronisasi";
     } else if (currentView === "security") {
@@ -527,7 +631,10 @@
       '<div id="psb-adm-workspace"></div>';
 
     var ws = document.getElementById("psb-adm-workspace");
-    if (currentView === "content") renderContentWorkspace(ws, catalog);
+    if (currentView === "articles") renderArticlesWorkspace(ws);
+    else if (currentView === "gallery") renderGalleryWorkspace(ws);
+    else if (currentView === "rapot") renderRapotWorkspace(ws);
+    else if (currentView === "content") renderContentWorkspace(ws, catalog);
     else if (currentView === "sync") renderSyncWorkspace(ws);
     else if (currentView === "security") renderSecurityWorkspace(ws);
     else renderCloudflareWorkspace(ws);
@@ -889,7 +996,7 @@
 
     // 2. Right Sidebar Collapsible Cards (OpenSID reference: Unggah Gambar, Pengaturan Tampilan, Pengaturan Lainnya)
     var showUploadOpen = item.type === "image" ? false : collapsedCards.upload;
-    var editedCount = Object.keys(state.items || {}).length;
+    var editedCount = getTotalChangeCount();
 
     var uploadCardHtml =
       '<div class="adm-card ' + (showUploadOpen ? "collapsed" : "") + '" data-card-id="upload">' +
@@ -1055,8 +1162,1210 @@
     };
   }
 
+  function todayIndonesianDate() {
+    var months = [
+      "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+      "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+    ];
+    var d = new Date();
+    return String(d.getDate()).padStart(2, "0") + " " + months[d.getMonth()] + " " + d.getFullYear();
+  }
+
+  function pushArtHistory(val) {
+    if (artEditorHistory[artEditorHistoryIndex] === val) return;
+    artEditorHistory = artEditorHistory.slice(0, artEditorHistoryIndex + 1);
+    artEditorHistory.push(val);
+    artEditorHistoryIndex = artEditorHistory.length - 1;
+  }
+
+  function insertTextareaSnippet(textarea, openTag, closeTag, fallbackInner) {
+    if (!textarea) return;
+    var start = textarea.selectionStart || 0;
+    var end = textarea.selectionEnd || 0;
+    var val = textarea.value || "";
+    var selected = val.slice(start, end) || fallbackInner || "";
+    var replacement = openTag + selected + closeTag;
+    textarea.value = val.slice(0, start) + replacement + val.slice(end);
+    textarea.focus();
+    textarea.selectionStart = start + openTag.length;
+    textarea.selectionEnd = start + openTag.length + selected.length;
+    pushArtHistory(textarea.value);
+  }
+
+  function bindImageUploadControls(srcInputId, previewImgId, fileInputId, noteId, presetSelector) {
+    var srcInput = document.getElementById(srcInputId);
+    var previewImg = document.getElementById(previewImgId);
+    var fileInput = document.getElementById(fileInputId);
+    var noteEl = document.getElementById(noteId);
+
+    if (srcInput && previewImg) {
+      srcInput.addEventListener("input", function () {
+        if (store.isSafeUrl(this.value)) previewImg.src = this.value;
+      });
+    }
+
+    if (presetSelector) {
+      var presets = document.querySelectorAll(presetSelector);
+      for (var p = 0; p < presets.length; p++) {
+        presets[p].addEventListener("click", function () {
+          var url = this.getAttribute("data-preset-src") || "";
+          if (srcInput) srcInput.value = url;
+          if (previewImg) previewImg.src = url;
+        });
+      }
+    }
+
+    if (fileInput) {
+      fileInput.addEventListener("change", async function () {
+        if (!this.files || !this.files[0]) return;
+        if (!backendAvailable || !adminToken) {
+          showMessage("Unggah berkas langsung memerlukan koneksi backend (" + getBackendLabel() + "). Masuk ke backend atau gunakan Path/Preset gambar.", true);
+          return;
+        }
+        try {
+          if (noteEl) noteEl.textContent = "Mengompresi & mengunggah gambar...";
+          var prepared = await compressImageIfNeeded(this.files[0]);
+          var fd = new FormData();
+          fd.append("image", prepared);
+          var up = await apiRequest("upload", { method: "POST", body: fd });
+          if (srcInput) srcInput.value = up.url;
+          if (previewImg) previewImg.src = up.url;
+          if (noteEl) noteEl.textContent = "Berhasil diunggah (" + Math.round(prepared.size / 1024) + " KB). Klik Simpan di bawah.";
+          showMessage("Gambar berhasil diunggah (" + up.url + ").", false);
+        } catch (err) {
+          if (noteEl) noteEl.textContent = "Gagal mengunggah gambar.";
+          showMessage(err.message || "Gagal mengunggah gambar.", true);
+        }
+      });
+    }
+  }
+
+  function renderArticlesWorkspace(ws) {
+    ensureCollectionsState();
+    var allArticles = store.getEffectiveArticles(document, state);
+    var filtered = allArticles.filter(function (art) {
+      if (articleCatFilter !== "all" && art.categoryKey !== articleCatFilter) return false;
+      if (articleSearchQuery) {
+        var q = articleSearchQuery.toLowerCase();
+        var hay = (art.title + " " + art.categoryLabel + " " + art.date + " " + art.author).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!selectedArticleId || !filtered.some(function (a) { return a.id === selectedArticleId; })) {
+      selectedArticleId = filtered.length > 0 ? filtered[0].id : "";
+      artEditorHistory = [];
+      artEditorHistoryIndex = -1;
+    }
+
+    var selectedArt = null;
+    for (var i = 0; i < allArticles.length; i++) {
+      if (allArticles[i].id === selectedArticleId) {
+        selectedArt = allArticles[i];
+        break;
+      }
+    }
+
+    var listHtml = "";
+    if (filtered.length === 0) {
+      listHtml = '<div class="adm-picker-row"><div class="adm-picker-sub">Belum ada artikel pada halaman ini atau tidak cocok dengan pencarian. Klik <strong>+ Tambah Artikel</strong> untuk membuat artikel baru.</div></div>';
+    } else {
+      for (var j = 0; j < filtered.length; j++) {
+        var a = filtered[j];
+        var tagCls = a.deleted ? "deleted" : (!a.isDefault ? "new" : (a.overridden ? "edited" : ""));
+        var tagTxt = a.deleted ? "Dihapus" : (!a.isDefault ? "Baru" : (a.overridden ? "Diubah" : "Bawaan"));
+        listHtml +=
+          '<div class="adm-picker-row ' + (a.id === selectedArticleId ? "selected" : "") + '" data-select-art="' + escapeAttr(a.id) + '">' +
+          '  <div class="adm-picker-row-left">' +
+          '    <img class="adm-picker-thumb" src="' + escapeAttr(a.image || "img/blog/blog_post_1.jpg") + '" alt="" />' +
+          '    <div>' +
+          '      <div class="adm-picker-title">' + escapeHtml(a.title || "(Tanpa Judul)") + '</div>' +
+          '      <div class="adm-picker-sub">' + escapeHtml(a.categoryLabel) + ' &middot; ' + escapeHtml(a.date || "-") + ' &middot; ' + escapeHtml(a.author || "Admin") + '</div>' +
+          '    </div>' +
+          '  </div>' +
+          '  <span class="adm-tag ' + tagCls + '">' + tagTxt + '</span>' +
+          '</div>';
+      }
+    }
+
+    var catOptions = Object.keys(store.VALID_ARTICLE_CATEGORIES).map(function (k) {
+      var sel = selectedArt && selectedArt.categoryKey === k ? " selected" : "";
+      return '<option value="' + escapeAttr(k) + '"' + sel + '>' + escapeHtml(store.VALID_ARTICLE_CATEGORIES[k]) + '</option>';
+    }).join("");
+
+    var currentBody = selectedArt ? (selectedArt.bodyHtml || "") : "";
+    if (selectedArt && artEditorHistory.length === 0) {
+      pushArtHistory(currentBody);
+    }
+
+    var formHtml = "";
+    var sideHtml = "";
+    if (!selectedArt) {
+      formHtml = '<p>Klik tombol <strong>+ Tambah Artikel</strong> di atas untuk membuat artikel baru.</p>';
+    } else {
+      var publicLink = selectedArt.href || (selectedArt.sourceFile ? selectedArt.sourceFile : "artikel.html?id=" + encodeURIComponent(selectedArt.id));
+      formHtml =
+        '<div class="adm-field">' +
+        '  <label for="adm-art-title">Judul Artikel</label>' +
+        '  <input id="adm-art-title" type="text" class="adm-input" value="' + escapeAttr(selectedArt.title || "") + '" placeholder="Tulis judul artikel..." />' +
+        '  <div class="adm-hint-danger">ID: ' + escapeHtml(selectedArt.id) + ' &bull; Halaman baca: <code>' + escapeHtml(publicLink) + '</code></div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-cat">Kategori</label>' +
+        '    <select id="adm-art-cat" class="adm-select">' + catOptions + '</select>' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-date">Tanggal Posting</label>' +
+        '    <input id="adm-art-date" type="text" class="adm-input" value="' + escapeAttr(selectedArt.date || "") + '" placeholder="Misal: 10 Desember 2026" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-author">Penulis</label>' +
+        '    <input id="adm-art-author" type="text" class="adm-input" value="' + escapeAttr(selectedArt.author || "Abdussalam") + '" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-tags">Tag Artikel (pisahkan dengan koma)</label>' +
+        '    <input id="adm-art-tags" type="text" class="adm-input" value="' + escapeAttr((selectedArt.tags || []).join(", ")) + '" placeholder="berita, kajian, pesantren" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-img">URL / Path Gambar Sampul</label>' +
+        '    <input id="adm-art-img" type="text" class="adm-input" value="' + escapeAttr(selectedArt.image || "img/blog/blog_post_1.jpg") + '" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-art-alt">Teks Alternatif Gambar (Alt)</label>' +
+        '    <input id="adm-art-alt" type="text" class="adm-input" value="' + escapeAttr(selectedArt.alt || "") + '" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-field">' +
+        '  <label for="adm-art-href">URL Tautan Tujuan (Opsional)</label>' +
+        '  <input id="adm-art-href" type="text" class="adm-input" value="' + escapeAttr(selectedArt.href || "") + '" placeholder="Kosongkan untuk memakai pembaca dinamis: artikel.html?id=..." />' +
+        '</div>' +
+        '<div class="adm-field">' +
+        '  <label for="adm-art-body">Isi Artikel Lengkap (HTML Aman)</label>' +
+        '  <div class="adm-editor-box">' +
+        '    <div class="adm-editor-menubar">' +
+        '      <span>Editor Isi Artikel</span>' +
+        (selectedArt.sourceFile ? '<button type="button" class="adm-btn sm cyan" id="adm-art-load-source"><i class="fas fa-download"></i> Muat Isi Bawaan</button>' : '<span>Mendukung paragraf, tebal, miring, subjudul, daftar & kutipan</span>') +
+        '    </div>' +
+        '    <div class="adm-editor-tools">' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-undo" title="Undo"><i class="fas fa-undo"></i></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-redo" title="Redo"><i class="fas fa-redo"></i></button>' +
+        '      <span class="adm-tool-sep"></span>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-b"><strong>B</strong></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-i"><em>I</em></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-p">P</button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-h3">H3</button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-ul"><i class="fas fa-list-ul"></i></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-ol"><i class="fas fa-list-ol"></i></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-quote"><i class="fas fa-quote-left"></i></button>' +
+        '      <button type="button" class="adm-tool-btn" id="adm-art-link"><i class="fas fa-link"></i> Link</button>' +
+        '    </div>' +
+        '    <textarea id="adm-art-body" class="adm-textarea" style="min-height:190px !important;" placeholder="<p>Tulis isi berita atau artikel pesantren di sini...</p>">' + escapeHtml(currentBody) + '</textarea>' +
+        '    <div class="adm-editor-footer">' +
+        '      <span id="adm-art-char">' + currentBody.length + ' karakter</span>' +
+        '      <span>Tag aman disaring otomatis saat disimpan</span>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      var artPresets = ["img/blog/blog_post_1.jpg", "img/blog/blog_post_2.jpg", "img/blog/blog_post_3.jpg", "img/blog/blog_post_4.jpg"];
+      var presetHtml = artPresets.map(function (src) {
+        return '<button type="button" class="adm-preset-btn" data-art-preset="' + escapeAttr(src) + '" title="' + escapeAttr(src) + '"><img src="' + escapeAttr(src) + '" alt="Preset" /></button>';
+      }).join("");
+
+      sideHtml =
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Unggah Gambar Sampul</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-img-preview-wrap"><img id="adm-art-preview" class="adm-img-preview" src="' + escapeAttr(selectedArt.image || "img/blog/blog_post_1.jpg") + '" alt="Pratinjau Artikel" /></div>' +
+        '    <label class="adm-upload-btn-label" for="adm-art-file"><i class="fas fa-upload"></i><span>Pilih & Unggah Sampul</span></label>' +
+        '    <input id="adm-art-file" type="file" accept="image/*" style="display:none;" />' +
+        '    <div class="adm-hint-muted" id="adm-art-upload-note">Atau pilih cepat dari gambar bawaan:</div>' +
+        '    <div class="adm-preset-grid">' + presetHtml + '</div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Info Artikel</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-kv-list">' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Asal Data</span><span class="adm-kv-val">' + (selectedArt.isDefault ? "Artikel Bawaan" : "Artikel Tambahan") + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Status</span><span class="adm-kv-val">' + (selectedArt.deleted ? "Disembunyikan" : (selectedArt.overridden ? "Tersimpan / Diubah" : "Asli")) + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Pratinjau Publik</span><span class="adm-kv-val"><a href="' + escapeAttr(publicLink) + '" target="_blank" rel="noopener noreferrer">Buka Halaman</a></span></div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var delBtnLabel = selectedArt && selectedArt.deleted ? "Pulihkan Artikel" : (selectedArt && selectedArt.isDefault ? "Sembunyikan Artikel" : "Hapus Artikel");
+
+    ws.innerHTML =
+      '<div class="adm-workspace-grid">' +
+      '  <div class="adm-card accent-green">' +
+      '    <div class="adm-card-head">' +
+      '      <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+      '        <button type="button" class="adm-btn green sm" id="adm-art-add-btn"><i class="fas fa-plus"></i> Tambah Artikel</button>' +
+      '        <button type="button" class="adm-btn cyan sm" id="adm-art-pick-btn"><i class="fas fa-crosshairs"></i> Pilih di Halaman</button>' +
+      '      </div>' +
+      '      <div class="adm-filter-group">' +
+      '        <button type="button" class="adm-btn sm ' + (articleCatFilter === "all" ? "active" : "") + '" data-acat="all">Semua</button>' +
+      '        <button type="button" class="adm-btn sm ' + (articleCatFilter === "category_ui" ? "active" : "") + '" data-acat="category_ui">Berita</button>' +
+      '        <button type="button" class="adm-btn sm ' + (articleCatFilter === "category_design" ? "active" : "") + '" data-acat="category_design">Kegiatan</button>' +
+      '        <button type="button" class="adm-btn sm ' + (articleCatFilter === "category_ecommerce" ? "active" : "") + '" data-acat="category_ecommerce">Catatan</button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="adm-card-body">' +
+      '      <div class="adm-toolbar">' +
+      '        <div class="adm-search-wrap"><input id="adm-art-search" type="search" class="adm-input" placeholder="Cari artikel..." value="' + escapeAttr(articleSearchQuery) + '" /></div>' +
+      '      </div>' +
+      '      <div class="adm-item-picker" id="adm-art-list">' + listHtml + '</div>' +
+      '      <div id="adm-art-form-wrap">' + formHtml + '</div>' +
+      '    </div>' +
+      '    <div class="adm-card-footer">' +
+      '      <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '        <button type="button" class="adm-btn red" id="adm-art-del-btn" ' + (!selectedArt ? "disabled" : "") + '><i class="fas fa-trash-alt"></i> <span>' + delBtnLabel + '</span></button>' +
+      (selectedArt && selectedArt.isDefault && selectedArt.overridden ? '<button type="button" class="adm-btn" id="adm-art-revert-btn"><i class="fas fa-undo"></i> Kembalikan Asli</button>' : '') +
+      '      </div>' +
+      '      <button type="button" class="adm-btn cyan" id="adm-art-save-btn" ' + (!selectedArt ? "disabled" : "") + '><i class="fas fa-save"></i> <span>Simpan Artikel</span></button>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="adm-side-stack">' + sideHtml + '</div>' +
+      '</div>';
+
+    document.getElementById("adm-art-add-btn").addEventListener("click", async function () {
+      var newId = "art-" + Date.now();
+      var newArt = {
+        id: newId,
+        sourceFile: "",
+        deleted: false,
+        title: "Artikel Pesantren Baru",
+        categoryKey: "category_ui",
+        categoryLabel: "Berita",
+        date: todayIndonesianDate(),
+        author: "Admin NMB",
+        image: "img/blog/blog_post_1.jpg",
+        alt: "Artikel Pesantren Baru",
+        href: "",
+        bodyHtml: "<p>Tulis isi berita atau pengumuman pondok pesantren di sini.</p>",
+        tags: ["berita", "pesantren"],
+      };
+      state.collections.articles.unshift(newArt);
+      selectedArticleId = newId;
+      articleCatFilter = "all";
+      articleSearchQuery = "";
+      artEditorHistory = [];
+      artEditorHistoryIndex = -1;
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Artikel baru ditambahkan. Silakan lengkapi judul & isi lalu klik Simpan Artikel.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderArticlesWorkspace(ws);
+    });
+
+    document.getElementById("adm-art-pick-btn").addEventListener("click", function () {
+      enableInspectMode(true);
+    });
+
+    var catBtns = ws.querySelectorAll("[data-acat]");
+    for (var b = 0; b < catBtns.length; b++) {
+      catBtns[b].addEventListener("click", function () {
+        articleCatFilter = this.getAttribute("data-acat") || "all";
+        renderArticlesWorkspace(ws);
+      });
+    }
+
+    document.getElementById("adm-art-search").addEventListener("input", function () {
+      articleSearchQuery = this.value;
+      renderArticlesWorkspace(ws);
+    });
+
+    var rows = ws.querySelectorAll("[data-select-art]");
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].addEventListener("click", function () {
+        selectedArticleId = this.getAttribute("data-select-art") || "";
+        artEditorHistory = [];
+        artEditorHistoryIndex = -1;
+        renderArticlesWorkspace(ws);
+      });
+    }
+
+    if (!selectedArt) return;
+
+    bindImageUploadControls("adm-art-img", "adm-art-preview", "adm-art-file", "adm-art-upload-note");
+    var presetBtns = ws.querySelectorAll("[data-art-preset]");
+    for (var pb = 0; pb < presetBtns.length; pb++) {
+      presetBtns[pb].addEventListener("click", function () {
+        var u = this.getAttribute("data-art-preset") || "";
+        document.getElementById("adm-art-img").value = u;
+        document.getElementById("adm-art-preview").src = u;
+      });
+    }
+
+    var bodyTa = document.getElementById("adm-art-body");
+    var charLbl = document.getElementById("adm-art-char");
+    bodyTa.addEventListener("input", function () {
+      pushArtHistory(this.value);
+      charLbl.textContent = this.value.length + " karakter";
+    });
+    document.getElementById("adm-art-undo").addEventListener("click", function () {
+      if (artEditorHistoryIndex > 0) {
+        artEditorHistoryIndex--;
+        bodyTa.value = artEditorHistory[artEditorHistoryIndex];
+        charLbl.textContent = bodyTa.value.length + " karakter";
+      }
+    });
+    document.getElementById("adm-art-redo").addEventListener("click", function () {
+      if (artEditorHistoryIndex < artEditorHistory.length - 1) {
+        artEditorHistoryIndex++;
+        bodyTa.value = artEditorHistory[artEditorHistoryIndex];
+        charLbl.textContent = bodyTa.value.length + " karakter";
+      }
+    });
+    document.getElementById("adm-art-b").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<strong>", "</strong>", "teks tebal");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-i").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<em>", "</em>", "teks miring");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-p").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<p>", "</p>\n", "Paragraf baru");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-h3").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<h3>", "</h3>\n", "Subjudul");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-ul").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<ul>\n  <li>", "</li>\n</ul>\n", "Poin daftar");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-ol").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<ol>\n  <li>", "</li>\n</ol>\n", "Poin bernomor");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-quote").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, "<blockquote>", "</blockquote>\n", "Kutipan");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+    document.getElementById("adm-art-link").addEventListener("click", function () {
+      insertTextareaSnippet(bodyTa, '<a href="https://">', "</a>", "Teks Tautan");
+      charLbl.textContent = bodyTa.value.length + " karakter";
+    });
+
+    var loadSourceBtn = document.getElementById("adm-art-load-source");
+    if (loadSourceBtn) {
+      loadSourceBtn.addEventListener("click", async function () {
+        try {
+          var res = await fetch(selectedArt.sourceFile);
+          if (!res.ok) throw new Error("Gagal membaca halaman artikel bawaan.");
+          var htmlText = await res.text();
+          var parser = new DOMParser();
+          var parsedDoc = parser.parseFromString(htmlText, "text/html");
+          var contentEl = parsedDoc.querySelector(".entry-content .Teks_Sejarah");
+          var extracted = contentEl ? store.sanitizeSafeHtml(contentEl.innerHTML.trim()) : "";
+          if (!extracted) {
+            showMessage("Isi bawaan pada file artikel tidak ditemukan.", true);
+            return;
+          }
+          bodyTa.value = extracted;
+          pushArtHistory(extracted);
+          charLbl.textContent = extracted.length + " karakter";
+          showMessage("Isi artikel bawaan dimuat ke editor. Silakan sunting lalu klik Simpan Artikel.", false);
+        } catch (err) {
+          showMessage(err.message || "Gagal memuat isi artikel bawaan.", true);
+        }
+      });
+    }
+
+    document.getElementById("adm-art-save-btn").addEventListener("click", async function () {
+      var titleVal = document.getElementById("adm-art-title").value.trim();
+      var imgVal = document.getElementById("adm-art-img").value.trim();
+      var hrefVal = document.getElementById("adm-art-href").value.trim();
+      if (!titleVal) {
+        showMessage("Judul artikel tidak boleh kosong.", true);
+        return;
+      }
+      if (!store.isSafeUrl(imgVal) || !store.isSafeUrl(hrefVal)) {
+        showMessage("URL gambar atau tautan tidak aman / tidak valid.", true);
+        return;
+      }
+      var catKey = document.getElementById("adm-art-cat").value;
+      var tagsRaw = document.getElementById("adm-art-tags").value || "";
+      var tagsList = tagsRaw.split(",").map(function (s) { return s.trim(); }).filter(Boolean);
+      var updated = {
+        id: selectedArt.id,
+        sourceFile: selectedArt.sourceFile || "",
+        deleted: false,
+        title: titleVal,
+        categoryKey: catKey,
+        categoryLabel: store.VALID_ARTICLE_CATEGORIES[catKey] || "Berita",
+        date: document.getElementById("adm-art-date").value.trim() || todayIndonesianDate(),
+        author: document.getElementById("adm-art-author").value.trim() || "Abdussalam",
+        image: imgVal || "img/blog/blog_post_1.jpg",
+        alt: document.getElementById("adm-art-alt").value.trim() || titleVal,
+        href: hrefVal,
+        bodyHtml: store.sanitizeSafeHtml(bodyTa.value),
+        tags: tagsList,
+      };
+
+      var idx = state.collections.articles.findIndex(function (x) { return x.id === selectedArt.id; });
+      if (idx >= 0) state.collections.articles[idx] = updated;
+      else state.collections.articles.unshift(updated);
+
+      if (selectedArt.cardIndex && state.items) {
+        delete state.items["artikel.card." + selectedArt.cardIndex + ".img"];
+        delete state.items["artikel.card." + selectedArt.cardIndex + ".link"];
+        delete state.items["artikel.card." + selectedArt.cardIndex + ".date"];
+        delete state.items["artikel.card." + selectedArt.cardIndex + ".title"];
+      }
+
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Artikel berhasil disimpan di LocalStorage browser.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderArticlesWorkspace(ws);
+    });
+
+    document.getElementById("adm-art-del-btn").addEventListener("click", async function () {
+      if (selectedArt.isDefault) {
+        var nextDeleted = !selectedArt.deleted;
+        var idx = state.collections.articles.findIndex(function (x) { return x.id === selectedArt.id; });
+        var rec = Object.assign({}, selectedArt, { deleted: nextDeleted });
+        if (idx >= 0) state.collections.articles[idx] = rec;
+        else state.collections.articles.push(rec);
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage(nextDeleted ? "Artikel bawaan disembunyikan." : "Artikel bawaan dipulihkan.", false);
+      } else {
+        state.collections.articles = state.collections.articles.filter(function (x) { return x.id !== selectedArt.id; });
+        selectedArticleId = "";
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Artikel tambahan dihapus.", false);
+      }
+      renderSidebar(store.scanEditableCatalog(document));
+      renderArticlesWorkspace(ws);
+    });
+
+    var revertBtn = document.getElementById("adm-art-revert-btn");
+    if (revertBtn) {
+      revertBtn.addEventListener("click", async function () {
+        state.collections.articles = state.collections.articles.filter(function (x) { return x.id !== selectedArt.id; });
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Artikel dikembalikan ke versi bawaan asli.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderArticlesWorkspace(ws);
+      });
+    }
+  }
+
+  function renderGalleryWorkspace(ws) {
+    ensureCollectionsState();
+    var allGal = store.getEffectiveGallery(document, state);
+    var filtered = allGal.filter(function (g) {
+      if (galleryCatFilter !== "all" && g.categoryKey !== galleryCatFilter) return false;
+      if (gallerySearchQuery) {
+        var q = gallerySearchQuery.toLowerCase();
+        var hay = ((g.titlePrefix || "") + " " + (g.titleRest || "") + " " + g.categoryLabel + " " + g.mediaMode).toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!selectedGalleryId || !filtered.some(function (g) { return g.id === selectedGalleryId; })) {
+      selectedGalleryId = filtered.length > 0 ? filtered[0].id : "";
+    }
+
+    var selectedGal = null;
+    for (var i = 0; i < allGal.length; i++) {
+      if (allGal[i].id === selectedGalleryId) {
+        selectedGal = allGal[i];
+        break;
+      }
+    }
+
+    var listHtml = "";
+    if (filtered.length === 0) {
+      listHtml = '<div class="adm-picker-row"><div class="adm-picker-sub">Belum ada item galeri atau tidak cocok dengan filter.</div></div>';
+    } else {
+      for (var j = 0; j < filtered.length; j++) {
+        var g = filtered[j];
+        var fullTitle = ((g.titlePrefix ? g.titlePrefix + " " : "") + (g.titleRest || "")).trim() || "(Tanpa Judul)";
+        var tagCls = g.deleted ? "deleted" : (!g.isDefault ? "new" : (g.overridden ? "edited" : ""));
+        var tagTxt = g.deleted ? "Dihapus" : (!g.isDefault ? "Baru" : (g.overridden ? "Diubah" : "Bawaan"));
+        listHtml +=
+          '<div class="adm-picker-row ' + (g.id === selectedGalleryId ? "selected" : "") + '" data-select-gal="' + escapeAttr(g.id) + '">' +
+          '  <div class="adm-picker-row-left">' +
+          '    <img class="adm-picker-thumb" src="' + escapeAttr(g.image || "img/portfolio/1.jpg") + '" alt="" />' +
+          '    <div>' +
+          '      <div class="adm-picker-title">' + escapeHtml(fullTitle) + '</div>' +
+          '      <div class="adm-picker-sub">' + escapeHtml(g.categoryLabel) + ' &middot; ' + escapeHtml(g.mediaMode) + '</div>' +
+          '    </div>' +
+          '  </div>' +
+          '  <span class="adm-tag ' + tagCls + '">' + tagTxt + '</span>' +
+          '</div>';
+      }
+    }
+
+    var catOptions = Object.keys(store.VALID_GALLERY_CATEGORIES).map(function (k) {
+      var sel = selectedGal && selectedGal.categoryKey === k ? " selected" : "";
+      return '<option value="' + escapeAttr(k) + '"' + sel + '>' + escapeHtml(store.VALID_GALLERY_CATEGORIES[k]) + '</option>';
+    }).join("");
+
+    var mediaModes = [
+      { value: "lightbox-image", label: "Popup Foto (Lightbox)" },
+      { value: "lightbox-iframe", label: "Popup Video / Audio (Iframe)" },
+      { value: "ajax", label: "Halaman Detail Ajax" },
+      { value: "link", label: "Tautan Tab Baru" },
+    ];
+    var modeOptions = mediaModes.map(function (m) {
+      var sel = selectedGal && selectedGal.mediaMode === m.value ? " selected" : "";
+      return '<option value="' + m.value + '"' + sel + '>' + escapeHtml(m.label) + '</option>';
+    }).join("");
+
+    var formHtml = "";
+    var sideHtml = "";
+    if (!selectedGal) {
+      formHtml = '<p>Klik tombol <strong>+ Tambah Galeri</strong> untuk menambahkan foto atau media baru.</p>';
+    } else {
+      formHtml =
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-prefix">Teks Tebal Awal (Opsional)</label>' +
+        '    <input id="adm-gal-prefix" type="text" class="adm-input" value="' + escapeAttr(selectedGal.titlePrefix || "") + '" placeholder="Misal: Bangunan / Acara" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-rest">Judul Galeri</label>' +
+        '    <input id="adm-gal-rest" type="text" class="adm-input" value="' + escapeAttr(selectedGal.titleRest || "") + '" placeholder="Misal: Mushalla Santri Putera" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-cat">Kategori</label>' +
+        '    <select id="adm-gal-cat" class="adm-select">' + catOptions + '</select>' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-mode">Tipe Media / Interaksi Klik</label>' +
+        '    <select id="adm-gal-mode" class="adm-select">' + modeOptions + '</select>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-img">URL / Path Gambar Thumbnail</label>' +
+        '    <input id="adm-gal-img" type="text" class="adm-input" value="' + escapeAttr(selectedGal.image || "img/portfolio/1.jpg") + '" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-alt">Teks Alternatif (Alt)</label>' +
+        '    <input id="adm-gal-alt" type="text" class="adm-input" value="' + escapeAttr(selectedGal.alt || "") + '" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-href">URL Foto Besar / Video / Halaman Detail</label>' +
+        '    <input id="adm-gal-href" type="text" class="adm-input" value="' + escapeAttr(selectedGal.href || "") + '" placeholder="Kosongkan untuk memakai URL thumbnail saat popup" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-gal-popup">Keterangan Popup</label>' +
+        '    <input id="adm-gal-popup" type="text" class="adm-input" value="' + escapeAttr(selectedGal.popupTitle || "") + '" placeholder="Teks judul pada lightbox popup" />' +
+        '  </div>' +
+        '</div>';
+
+      var galPresets = [
+        "img/portfolio/1.jpg", "img/portfolio/2.jpg", "img/portfolio/3.jpg", "img/portfolio/4.jpg",
+        "img/portfolio/5.jpg", "img/portfolio/6.jpg", "img/portfolio/7.jpg", "img/portfolio/8.jpg"
+      ];
+      var galPresetHtml = galPresets.map(function (src) {
+        return '<button type="button" class="adm-preset-btn" data-gal-preset="' + escapeAttr(src) + '" title="' + escapeAttr(src) + '"><img src="' + escapeAttr(src) + '" alt="Preset" /></button>';
+      }).join("");
+
+      sideHtml =
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Unggah Foto Galeri</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-img-preview-wrap"><img id="adm-gal-preview" class="adm-img-preview" src="' + escapeAttr(selectedGal.image || "img/portfolio/1.jpg") + '" alt="Pratinjau Galeri" /></div>' +
+        '    <label class="adm-upload-btn-label" for="adm-gal-file"><i class="fas fa-upload"></i><span>Pilih & Unggah Foto</span></label>' +
+        '    <input id="adm-gal-file" type="file" accept="image/*" style="display:none;" />' +
+        '    <div class="adm-hint-muted" id="adm-gal-upload-note">Atau pilih cepat gambar bawaan:</div>' +
+        '    <div class="adm-preset-grid">' + galPresetHtml + '</div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Info Item Galeri</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-kv-list">' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">ID Item</span><span class="adm-kv-val">' + escapeHtml(selectedGal.id) + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Asal Data</span><span class="adm-kv-val">' + (selectedGal.isDefault ? "Galeri Bawaan" : "Galeri Tambahan") + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Status</span><span class="adm-kv-val">' + (selectedGal.deleted ? "Disembunyikan" : (selectedGal.overridden ? "Tersimpan / Diubah" : "Asli")) + '</span></div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var delBtnLabel = selectedGal && selectedGal.deleted ? "Pulihkan Item" : (selectedGal && selectedGal.isDefault ? "Sembunyikan Item" : "Hapus Item");
+
+    ws.innerHTML =
+      '<div class="adm-workspace-grid">' +
+      '  <div class="adm-card accent-green">' +
+      '    <div class="adm-card-head">' +
+      '      <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
+      '        <button type="button" class="adm-btn green sm" id="adm-gal-add-btn"><i class="fas fa-plus"></i> Tambah Galeri</button>' +
+      '        <button type="button" class="adm-btn cyan sm" id="adm-gal-pick-btn"><i class="fas fa-crosshairs"></i> Pilih di Halaman</button>' +
+      '      </div>' +
+      '      <div class="adm-filter-group">' +
+      '        <button type="button" class="adm-btn sm ' + (galleryCatFilter === "all" ? "active" : "") + '" data-gcat="all">Semua</button>' +
+      '        <button type="button" class="adm-btn sm ' + (galleryCatFilter === "category_mockups" ? "active" : "") + '" data-gcat="category_mockups">Bangunan</button>' +
+      '        <button type="button" class="adm-btn sm ' + (galleryCatFilter === "category_vimeo-videos" ? "active" : "") + '" data-gcat="category_vimeo-videos">Kegiatan</button>' +
+      '        <button type="button" class="adm-btn sm ' + (galleryCatFilter === "category_detailed" ? "active" : "") + '" data-gcat="category_detailed">Biografi</button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="adm-card-body">' +
+      '      <div class="adm-toolbar">' +
+      '        <div class="adm-search-wrap"><input id="adm-gal-search" type="search" class="adm-input" placeholder="Cari foto atau video galeri..." value="' + escapeAttr(gallerySearchQuery) + '" /></div>' +
+      '      </div>' +
+      '      <div class="adm-item-picker" id="adm-gal-list">' + listHtml + '</div>' +
+      '      <div id="adm-gal-form-wrap">' + formHtml + '</div>' +
+      '    </div>' +
+      '    <div class="adm-card-footer">' +
+      '      <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '        <button type="button" class="adm-btn red" id="adm-gal-del-btn" ' + (!selectedGal ? "disabled" : "") + '><i class="fas fa-trash-alt"></i> <span>' + delBtnLabel + '</span></button>' +
+      (selectedGal && selectedGal.isDefault && selectedGal.overridden ? '<button type="button" class="adm-btn" id="adm-gal-revert-btn"><i class="fas fa-undo"></i> Kembalikan Asli</button>' : '') +
+      '      </div>' +
+      '      <button type="button" class="adm-btn cyan" id="adm-gal-save-btn" ' + (!selectedGal ? "disabled" : "") + '><i class="fas fa-save"></i> <span>Simpan Galeri</span></button>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="adm-side-stack">' + sideHtml + '</div>' +
+      '</div>';
+
+    document.getElementById("adm-gal-add-btn").addEventListener("click", async function () {
+      var newId = "gal-" + Date.now();
+      var newGal = {
+        id: newId,
+        deleted: false,
+        titlePrefix: "Kegiatan",
+        titleRest: "Dokumentasi Pondok Baru",
+        categoryKey: "category_mockups",
+        categoryLabel: "Bangunan",
+        mediaMode: "lightbox-image",
+        image: "img/portfolio/1.jpg",
+        alt: "Dokumentasi Pondok Baru",
+        href: "img/portfolio/1.jpg",
+        popupTitle: "Kegiatan Dokumentasi Pondok Baru",
+      };
+      state.collections.gallery.unshift(newGal);
+      selectedGalleryId = newId;
+      galleryCatFilter = "all";
+      gallerySearchQuery = "";
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Item galeri baru ditambahkan. Silakan ubah detail lalu klik Simpan Galeri.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderGalleryWorkspace(ws);
+    });
+
+    document.getElementById("adm-gal-pick-btn").addEventListener("click", function () {
+      enableInspectMode(true);
+    });
+
+    var gCatBtns = ws.querySelectorAll("[data-gcat]");
+    for (var b = 0; b < gCatBtns.length; b++) {
+      gCatBtns[b].addEventListener("click", function () {
+        galleryCatFilter = this.getAttribute("data-gcat") || "all";
+        renderGalleryWorkspace(ws);
+      });
+    }
+
+    document.getElementById("adm-gal-search").addEventListener("input", function () {
+      gallerySearchQuery = this.value;
+      renderGalleryWorkspace(ws);
+    });
+
+    var rows = ws.querySelectorAll("[data-select-gal]");
+    for (var r = 0; r < rows.length; r++) {
+      rows[r].addEventListener("click", function () {
+        selectedGalleryId = this.getAttribute("data-select-gal") || "";
+        renderGalleryWorkspace(ws);
+      });
+    }
+
+    if (!selectedGal) return;
+
+    bindImageUploadControls("adm-gal-img", "adm-gal-preview", "adm-gal-file", "adm-gal-upload-note");
+    var galPresetBtns = ws.querySelectorAll("[data-gal-preset]");
+    for (var gp = 0; gp < galPresetBtns.length; gp++) {
+      galPresetBtns[gp].addEventListener("click", function () {
+        var u = this.getAttribute("data-gal-preset") || "";
+        document.getElementById("adm-gal-img").value = u;
+        document.getElementById("adm-gal-preview").src = u;
+        var hrefEl = document.getElementById("adm-gal-href");
+        if (document.getElementById("adm-gal-mode").value === "lightbox-image" && hrefEl && (!hrefEl.value || hrefEl.value.indexOf("img/portfolio/") === 0)) {
+          hrefEl.value = u;
+        }
+      });
+    }
+
+    document.getElementById("adm-gal-save-btn").addEventListener("click", async function () {
+      var prefixVal = document.getElementById("adm-gal-prefix").value.trim();
+      var restVal = document.getElementById("adm-gal-rest").value.trim();
+      var imgVal = document.getElementById("adm-gal-img").value.trim() || "img/portfolio/1.jpg";
+      var hrefVal = document.getElementById("adm-gal-href").value.trim();
+      if (!prefixVal && !restVal) {
+        showMessage("Judul galeri tidak boleh kosong.", true);
+        return;
+      }
+      if (!store.isSafeUrl(imgVal) || !store.isSafeUrl(hrefVal)) {
+        showMessage("URL gambar atau tautan target tidak aman / tidak valid.", true);
+        return;
+      }
+      var catKey = document.getElementById("adm-gal-cat").value;
+      var updated = {
+        id: selectedGal.id,
+        deleted: false,
+        titlePrefix: prefixVal,
+        titleRest: restVal,
+        categoryKey: catKey,
+        categoryLabel: store.VALID_GALLERY_CATEGORIES[catKey] || "Bangunan",
+        mediaMode: document.getElementById("adm-gal-mode").value || "lightbox-image",
+        image: imgVal,
+        alt: document.getElementById("adm-gal-alt").value.trim() || ((prefixVal ? prefixVal + " " : "") + restVal),
+        href: hrefVal,
+        popupTitle: document.getElementById("adm-gal-popup").value.trim() || ((prefixVal ? prefixVal + " " : "") + restVal),
+      };
+
+      var idx = state.collections.gallery.findIndex(function (x) { return x.id === selectedGal.id; });
+      if (idx >= 0) state.collections.gallery[idx] = updated;
+      else state.collections.gallery.unshift(updated);
+
+      if (selectedGal.cardIndex && state.items) {
+        delete state.items["galeri.item." + selectedGal.cardIndex + ".img"];
+        delete state.items["galeri.item." + selectedGal.cardIndex + ".link"];
+        delete state.items["galeri.item." + selectedGal.cardIndex + ".title"];
+      }
+
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Item galeri berhasil disimpan di LocalStorage browser.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderGalleryWorkspace(ws);
+    });
+
+    document.getElementById("adm-gal-del-btn").addEventListener("click", async function () {
+      if (selectedGal.isDefault) {
+        var nextDeleted = !selectedGal.deleted;
+        var idx = state.collections.gallery.findIndex(function (x) { return x.id === selectedGal.id; });
+        var rec = Object.assign({}, selectedGal, { deleted: nextDeleted });
+        if (idx >= 0) state.collections.gallery[idx] = rec;
+        else state.collections.gallery.push(rec);
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage(nextDeleted ? "Item galeri disembunyikan." : "Item galeri dipulihkan.", false);
+      } else {
+        state.collections.gallery = state.collections.gallery.filter(function (x) { return x.id !== selectedGal.id; });
+        selectedGalleryId = "";
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Item galeri dihapus.", false);
+      }
+      renderSidebar(store.scanEditableCatalog(document));
+      renderGalleryWorkspace(ws);
+    });
+
+    var revertBtn = document.getElementById("adm-gal-revert-btn");
+    if (revertBtn) {
+      revertBtn.addEventListener("click", async function () {
+        state.collections.gallery = state.collections.gallery.filter(function (x) { return x.id !== selectedGal.id; });
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Item galeri dikembalikan ke versi bawaan asli.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderGalleryWorkspace(ws);
+      });
+    }
+  }
+
+  function renderRapotWorkspace(ws) {
+    ensureCollectionsState();
+
+    var subTabsHtml =
+      '<div class="adm-subtabs">' +
+      '  <button type="button" class="adm-btn sm ' + (rapotSubTab === "links" ? "cyan active" : "") + '" data-rapot-tab="links"><i class="fas fa-link"></i> Tautan Halaman Kontak</button>' +
+      '  <button type="button" class="adm-btn sm ' + (rapotSubTab === "puteri" ? "cyan active" : "") + '" data-rapot-tab="puteri"><i class="fas fa-female"></i> Halaman Rapot Puteri</button>' +
+      '  <button type="button" class="adm-btn sm ' + (rapotSubTab === "putera" ? "cyan active" : "") + '" data-rapot-tab="putera"><i class="fas fa-male"></i> Halaman Rapot Putera</button>' +
+      '</div>';
+
+    if (rapotSubTab === "links") {
+      if (!rapotLinksDraft) {
+        var eff = store.getEffectiveRapotLinks(document, state);
+        rapotLinksDraft = {
+          heading: eff.heading || "Pengisian rapot:",
+          links: eff.links.filter(function (x) { return !x.deleted; }).map(function (x) {
+            return { id: x.id, unitName: x.unitName, linkText: x.linkText, href: x.href };
+          }),
+        };
+      }
+
+      var rowsHtml = "";
+      for (var i = 0; i < rapotLinksDraft.links.length; i++) {
+        var rl = rapotLinksDraft.links[i];
+        rowsHtml +=
+          '<div class="adm-rapot-contact-row" data-rlink-idx="' + i + '">' +
+          '  <input type="text" class="adm-input" data-rl-field="unitName" value="' + escapeAttr(rl.unitName) + '" placeholder="Nama Unit (misal: Nurul Muhibbin Puteri)" />' +
+          '  <input type="text" class="adm-input" data-rl-field="linkText" value="' + escapeAttr(rl.linkText) + '" placeholder="Teks tautan (di sini.)" />' +
+          '  <input type="text" class="adm-input" data-rl-field="href" value="' + escapeAttr(rl.href) + '" placeholder="RapotNMPuteri.html atau URL" />' +
+          '  <button type="button" class="adm-btn red sm" data-rl-del="' + i + '" title="Hapus baris"><i class="fas fa-trash"></i></button>' +
+          '</div>';
+      }
+
+      ws.innerHTML =
+        '<div class="adm-workspace-grid">' +
+        '  <div class="adm-card accent-green">' +
+        '    <div class="adm-card-head">' +
+        '      <h4 class="adm-card-title">Pengisian Rapot di Halaman Kontak</h4>' +
+        '      <button type="button" class="adm-btn green sm" id="adm-rl-add"><i class="fas fa-plus"></i> Tambah Tautan Rapot</button>' +
+        '    </div>' +
+        '    <div class="adm-card-body">' +
+        subTabsHtml +
+        '      <div class="adm-field">' +
+        '        <label for="adm-rapot-heading">Judul Bagian Pengisian Rapot</label>' +
+        '        <input id="adm-rapot-heading" type="text" class="adm-input" value="' + escapeAttr(rapotLinksDraft.heading) + '" />' +
+        '      </div>' +
+        '      <div class="adm-field">' +
+        '        <label>Daftar Tautan Unit</label>' +
+        (rowsHtml || '<div class="adm-hint-muted">Belum ada tautan unit rapot. Klik <strong>+ Tambah Tautan Rapot</strong>.</div>') +
+        '      </div>' +
+        '    </div>' +
+        '    <div class="adm-card-footer">' +
+        '      <button type="button" class="adm-btn red" id="adm-rl-reset"><i class="fas fa-undo"></i> Kembalikan Default</button>' +
+        '      <button type="button" class="adm-btn cyan" id="adm-rl-save"><i class="fas fa-save"></i> Simpan Pengisian Rapot</button>' +
+        '    </div>' +
+        '  </div>' +
+        '  <div class="adm-side-stack">' +
+        '    <div class="adm-card">' +
+        '      <div class="adm-card-head"><h4 class="adm-card-title">Pratinjau Tampilan Kontak</h4></div>' +
+        '      <div class="adm-card-body" id="adm-rl-preview"></div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      function refreshRapotPreview() {
+        var pv = document.getElementById("adm-rl-preview");
+        if (!pv) return;
+        var out = "<strong>" + escapeHtml(rapotLinksDraft.heading || "Pengisian rapot:") + "</strong>";
+        for (var p = 0; p < rapotLinksDraft.links.length; p++) {
+          var item = rapotLinksDraft.links[p];
+          out += '<br>' + escapeHtml(item.unitName) + ' <a href="' + escapeAttr(item.href || "#") + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(item.linkText || "di sini.") + '</a>';
+        }
+        pv.innerHTML = out;
+      }
+      refreshRapotPreview();
+
+      document.getElementById("adm-rapot-heading").addEventListener("input", function () {
+        rapotLinksDraft.heading = this.value;
+        refreshRapotPreview();
+      });
+
+      var inputs = ws.querySelectorAll("[data-rl-field]");
+      for (var k = 0; k < inputs.length; k++) {
+        inputs[k].addEventListener("input", function () {
+          var row = this.closest("[data-rlink-idx]");
+          var idx = Number(row.getAttribute("data-rlink-idx"));
+          var f = this.getAttribute("data-rl-field");
+          if (rapotLinksDraft.links[idx]) {
+            rapotLinksDraft.links[idx][f] = this.value;
+            refreshRapotPreview();
+          }
+        });
+      }
+
+      var delBtns = ws.querySelectorAll("[data-rl-del]");
+      for (var d = 0; d < delBtns.length; d++) {
+        delBtns[d].addEventListener("click", function () {
+          var idx = Number(this.getAttribute("data-rl-del"));
+          rapotLinksDraft.links.splice(idx, 1);
+          renderRapotWorkspace(ws);
+        });
+      }
+
+      document.getElementById("adm-rl-add").addEventListener("click", function () {
+        rapotLinksDraft.links.push({
+          id: "rapot-" + Date.now(),
+          unitName: "Nurul Muhibbin Unit Baru",
+          linkText: "di sini.",
+          href: "RapotNMPuteri.html",
+        });
+        renderRapotWorkspace(ws);
+      });
+
+      document.getElementById("adm-rl-reset").addEventListener("click", async function () {
+        state.collections.rapotHeading = "";
+        state.collections.rapotLinks = [];
+        rapotLinksDraft = null;
+        if (state.items) {
+          delete state.items["kontak.rapot.puteri"];
+          delete state.items["kontak.rapot.putera"];
+        }
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Tautan Pengisian Rapot dikembalikan ke bawaan.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderRapotWorkspace(ws);
+      });
+
+      document.getElementById("adm-rl-save").addEventListener("click", async function () {
+        var cleanLinks = [];
+        for (var x = 0; x < rapotLinksDraft.links.length; x++) {
+          var l = rapotLinksDraft.links[x];
+          if (!l.unitName.trim()) {
+            showMessage("Nama unit tidak boleh kosong.", true);
+            return;
+          }
+          if (!store.isSafeUrl(l.href || "#")) {
+            showMessage("URL tautan pada baris " + (x + 1) + " tidak aman / tidak valid.", true);
+            return;
+          }
+          cleanLinks.push({
+            id: l.id,
+            deleted: false,
+            unitName: l.unitName.trim(),
+            linkText: (l.linkText || "di sini.").trim(),
+            href: (l.href || "#").trim(),
+          });
+        }
+        state.collections.rapotHeading = rapotLinksDraft.heading.trim() || "Pengisian rapot:";
+        state.collections.rapotLinks = cleanLinks;
+        if (state.items) {
+          delete state.items["kontak.rapot.puteri"];
+          delete state.items["kontak.rapot.putera"];
+        }
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Pengisian Rapot berhasil disimpan ke LocalStorage.", false);
+        rapotLinksDraft = null;
+        renderSidebar(store.scanEditableCatalog(document));
+        renderRapotWorkspace(ws);
+      });
+    } else {
+      var unitKey = rapotSubTab === "putera" ? "putera" : "puteri";
+      if (!rapotPageDrafts[unitKey]) {
+        rapotPageDrafts[unitKey] = store.getEffectiveRapotPage(state, unitKey);
+      }
+      var pageDraft = rapotPageDrafts[unitKey];
+
+      var classesHtml = "";
+      for (var c = 0; c < pageDraft.classes.length; c++) {
+        var cls = pageDraft.classes[c];
+        var rombelHtml = "";
+        for (var l = 0; l < cls.links.length; l++) {
+          var lnk = cls.links[l];
+          rombelHtml +=
+            '<div class="adm-link-row" data-cls-idx="' + c + '" data-lnk-idx="' + l + '">' +
+            '  <input type="text" class="adm-input" data-rpage-lnk="label" value="' + escapeAttr(lnk.label) + '" placeholder="Label (misal: 1 A)" />' +
+            '  <input type="text" class="adm-input" data-rpage-lnk="href" value="' + escapeAttr(lnk.href) + '" placeholder="https://docs.google.com/spreadsheets/..." />' +
+            '  <button type="button" class="adm-btn red sm" data-del-lnk="' + c + ':' + l + '" title="Hapus rombel"><i class="fas fa-times"></i></button>' +
+            '</div>';
+        }
+        classesHtml +=
+          '<div class="adm-repeater-box" data-cls-box="' + c + '">' +
+          '  <div class="adm-repeater-head">' +
+          '    <input type="text" class="adm-input" style="max-width:240px;" data-rpage-cls-name="' + c + '" value="' + escapeAttr(cls.name) + '" placeholder="Nama Kelas (misal: Kelas 1)" />' +
+          '    <div style="display:flex;gap:6px;">' +
+          '      <button type="button" class="adm-btn green sm" data-add-lnk="' + c + '"><i class="fas fa-plus"></i> Tambah Rombel</button>' +
+          '      <button type="button" class="adm-btn red sm" data-del-cls="' + c + '"><i class="fas fa-trash"></i> Hapus Kelas</button>' +
+          '    </div>' +
+          '  </div>' +
+          (rombelHtml || '<div class="adm-hint-muted">Belum ada rombel pada kelas ini. Klik <strong>+ Tambah Rombel</strong>.</div>') +
+          '</div>';
+      }
+
+      var targetPageFile = unitKey === "putera" ? "RapotNMPutera.html" : "RapotNMPuteri.html";
+      ws.innerHTML =
+        '<div class="adm-workspace-grid">' +
+        '  <div class="adm-card accent-green">' +
+        '    <div class="adm-card-head">' +
+        '      <h4 class="adm-card-title">Halaman ' + escapeHtml(targetPageFile) + '</h4>' +
+        '      <button type="button" class="adm-btn green sm" id="adm-rpage-add-cls"><i class="fas fa-plus"></i> Tambah Kelas</button>' +
+        '    </div>' +
+        '    <div class="adm-card-body">' +
+        subTabsHtml +
+        '      <div class="adm-form-row">' +
+        '        <div class="adm-field"><label for="adm-rp-title">Judul Halaman</label><input id="adm-rp-title" type="text" class="adm-input" value="' + escapeAttr(pageDraft.title) + '" /></div>' +
+        '        <div class="adm-field"><label for="adm-rp-unit">Subjudul Unit</label><input id="adm-rp-unit" type="text" class="adm-input" value="' + escapeAttr(pageDraft.unitLabel) + '" /></div>' +
+        '      </div>' +
+        '      <div class="adm-form-row">' +
+        '        <div class="adm-field"><label for="adm-rp-year">Tahun Ajaran</label><input id="adm-rp-year" type="text" class="adm-input" value="' + escapeAttr(pageDraft.yearLabel) + '" /></div>' +
+        '        <div class="adm-field"><label for="adm-rp-date">Tanggal Pembaruan</label><input id="adm-rp-date" type="text" class="adm-input" value="' + escapeAttr(pageDraft.date) + '" /></div>' +
+        '      </div>' +
+        '      <div class="adm-form-row">' +
+        '        <div class="adm-field"><label for="adm-rp-author">Penanggung Jawab</label><input id="adm-rp-author" type="text" class="adm-input" value="' + escapeAttr(pageDraft.author) + '" /></div>' +
+        '        <div class="adm-field"><label for="adm-rp-banner">Gambar Banner Halaman</label><input id="adm-rp-banner" type="text" class="adm-input" value="' + escapeAttr(pageDraft.bannerImg) + '" /></div>' +
+        '      </div>' +
+        '      <div class="adm-field"><label>Daftar Kelas &amp; Tautan Spreadsheet Rombel</label>' + classesHtml + '</div>' +
+        '    </div>' +
+        '    <div class="adm-card-footer">' +
+        '      <button type="button" class="adm-btn red" id="adm-rpage-reset"><i class="fas fa-undo"></i> Kembalikan Default Unit Ini</button>' +
+        '      <button type="button" class="adm-btn cyan" id="adm-rpage-save"><i class="fas fa-save"></i> Simpan Halaman Rapot</button>' +
+        '    </div>' +
+        '  </div>' +
+        '  <div class="adm-side-stack">' +
+        '    <div class="adm-card">' +
+        '      <div class="adm-card-head"><h4 class="adm-card-title">Banner &amp; Akses Halaman</h4></div>' +
+        '      <div class="adm-card-body">' +
+        '        <div class="adm-img-preview-wrap"><img id="adm-rp-preview" class="adm-img-preview" src="' + escapeAttr(pageDraft.bannerImg || "img/blog/blog_post_1a.jpg") + '" alt="Banner Rapot" /></div>' +
+        '        <label class="adm-upload-btn-label" for="adm-rp-file"><i class="fas fa-upload"></i><span>Unggah Banner Baru</span></label>' +
+        '        <input id="adm-rp-file" type="file" accept="image/*" style="display:none;" />' +
+        '        <div class="adm-hint-muted" id="adm-rp-upload-note">Atau buka langsung halaman unit:</div>' +
+        '        <a class="adm-btn sm cyan" href="' + escapeAttr(targetPageFile) + '" target="_blank" rel="noopener noreferrer" style="width:100%;margin-top:8px;"><i class="fas fa-external-link-alt"></i> Buka ' + escapeHtml(targetPageFile) + '</a>' +
+        '      </div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      bindImageUploadControls("adm-rp-banner", "adm-rp-preview", "adm-rp-file", "adm-rp-upload-note");
+
+      function syncDraftHeaderFromInputs() {
+        pageDraft.title = document.getElementById("adm-rp-title").value;
+        pageDraft.unitLabel = document.getElementById("adm-rp-unit").value;
+        pageDraft.yearLabel = document.getElementById("adm-rp-year").value;
+        pageDraft.date = document.getElementById("adm-rp-date").value;
+        pageDraft.author = document.getElementById("adm-rp-author").value;
+        pageDraft.bannerImg = document.getElementById("adm-rp-banner").value;
+      }
+
+      document.getElementById("adm-rp-title").addEventListener("input", syncDraftHeaderFromInputs);
+      document.getElementById("adm-rp-unit").addEventListener("input", syncDraftHeaderFromInputs);
+      document.getElementById("adm-rp-year").addEventListener("input", syncDraftHeaderFromInputs);
+      document.getElementById("adm-rp-date").addEventListener("input", syncDraftHeaderFromInputs);
+      document.getElementById("adm-rp-author").addEventListener("input", syncDraftHeaderFromInputs);
+      document.getElementById("adm-rp-banner").addEventListener("input", syncDraftHeaderFromInputs);
+
+      var clsNameInputs = ws.querySelectorAll("[data-rpage-cls-name]");
+      for (var cn = 0; cn < clsNameInputs.length; cn++) {
+        clsNameInputs[cn].addEventListener("input", function () {
+          var ci = Number(this.getAttribute("data-rpage-cls-name"));
+          if (pageDraft.classes[ci]) pageDraft.classes[ci].name = this.value;
+        });
+      }
+
+      var lnkInputs = ws.querySelectorAll("[data-rpage-lnk]");
+      for (var li = 0; li < lnkInputs.length; li++) {
+        lnkInputs[li].addEventListener("input", function () {
+          var row = this.closest("[data-cls-idx]");
+          var ci = Number(row.getAttribute("data-cls-idx"));
+          var ri = Number(row.getAttribute("data-lnk-idx"));
+          var fld = this.getAttribute("data-rpage-lnk");
+          if (pageDraft.classes[ci] && pageDraft.classes[ci].links[ri]) {
+            pageDraft.classes[ci].links[ri][fld] = this.value;
+          }
+        });
+      }
+
+      document.getElementById("adm-rpage-add-cls").addEventListener("click", function () {
+        syncDraftHeaderFromInputs();
+        var nextNum = pageDraft.classes.length + 1;
+        pageDraft.classes.push({
+          id: "kelas_" + Date.now(),
+          name: "Kelas " + nextNum,
+          links: [{ id: "rombel_" + Date.now(), label: nextNum + " A", href: "https://docs.google.com/spreadsheets/" }],
+        });
+        renderRapotWorkspace(ws);
+      });
+
+      var addLnkBtns = ws.querySelectorAll("[data-add-lnk]");
+      for (var al = 0; al < addLnkBtns.length; al++) {
+        addLnkBtns[al].addEventListener("click", function () {
+          syncDraftHeaderFromInputs();
+          var ci = Number(this.getAttribute("data-add-lnk"));
+          if (pageDraft.classes[ci]) {
+            pageDraft.classes[ci].links.push({
+              id: "rombel_" + Date.now(),
+              label: "Rombel Baru",
+              href: "https://docs.google.com/spreadsheets/",
+            });
+            renderRapotWorkspace(ws);
+          }
+        });
+      }
+
+      var delClsBtns = ws.querySelectorAll("[data-del-cls]");
+      for (var dc = 0; dc < delClsBtns.length; dc++) {
+        delClsBtns[dc].addEventListener("click", function () {
+          syncDraftHeaderFromInputs();
+          var ci = Number(this.getAttribute("data-del-cls"));
+          pageDraft.classes.splice(ci, 1);
+          renderRapotWorkspace(ws);
+        });
+      }
+
+      var delLnkBtns = ws.querySelectorAll("[data-del-lnk]");
+      for (var dl = 0; dl < delLnkBtns.length; dl++) {
+        delLnkBtns[dl].addEventListener("click", function () {
+          syncDraftHeaderFromInputs();
+          var parts = (this.getAttribute("data-del-lnk") || "").split(":");
+          var ci = Number(parts[0]);
+          var ri = Number(parts[1]);
+          if (pageDraft.classes[ci]) {
+            pageDraft.classes[ci].links.splice(ri, 1);
+            renderRapotWorkspace(ws);
+          }
+        });
+      }
+
+      document.getElementById("adm-rpage-reset").addEventListener("click", async function () {
+        delete state.collections.rapotPages[unitKey];
+        rapotPageDrafts[unitKey] = null;
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Halaman rapot " + unitKey + " dikembalikan ke bawaan asli.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderRapotWorkspace(ws);
+      });
+
+      document.getElementById("adm-rpage-save").addEventListener("click", async function () {
+        syncDraftHeaderFromInputs();
+        if (!store.isSafeUrl(pageDraft.bannerImg || "")) {
+          showMessage("URL gambar banner tidak valid / tidak aman.", true);
+          return;
+        }
+        for (var ci = 0; ci < pageDraft.classes.length; ci++) {
+          var cl = pageDraft.classes[ci];
+          if (!cl.name.trim()) {
+            showMessage("Nama kelas ke-" + (ci + 1) + " tidak boleh kosong.", true);
+            return;
+          }
+          for (var ri = 0; ri < cl.links.length; ri++) {
+            if (!cl.links[ri].label.trim() || !store.isSafeUrl(cl.links[ri].href || "")) {
+              showMessage("Rombel pada " + cl.name + " wajib memiliki label & URL yang valid.", true);
+              return;
+            }
+          }
+        }
+        state.collections.rapotPages[unitKey] = JSON.parse(JSON.stringify(pageDraft));
+        rapotPageDrafts[unitKey] = null;
+        persistLocal(true);
+        if (backendAvailable && adminToken) await syncToServer();
+        else showMessage("Halaman " + targetPageFile + " berhasil disimpan di LocalStorage.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderRapotWorkspace(ws);
+      });
+    }
+
+    var subTabBtns = ws.querySelectorAll("[data-rapot-tab]");
+    for (var st = 0; st < subTabBtns.length; st++) {
+      subTabBtns[st].addEventListener("click", function () {
+        rapotSubTab = this.getAttribute("data-rapot-tab") || "links";
+        renderRapotWorkspace(ws);
+      });
+    }
+  }
+
   function renderSyncWorkspace(ws) {
-    var count = Object.keys(state.items || {}).length;
+    var count = getTotalChangeCount();
     ws.innerHTML =
       '<div class="adm-workspace-grid">' +
       '  <div class="adm-card accent-green">' +
