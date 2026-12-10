@@ -6,6 +6,7 @@ import {
   D1PreparedStatement,
   D1Result,
 } from "./[[path]].js";
+import worker from "../../src/worker.js";
 
 class InMemoryD1 implements D1Database {
   adminConfig: { id: number; password_hash: string; token_secret: string; updated_at: string } | null = null;
@@ -338,5 +339,44 @@ describe("Cloudflare Pages D1 CMS handler", () => {
       env
     );
     assert.equal(newLogin.status, 200);
+  });
+});
+
+describe("Cloudflare Worker entrypoint (src/worker.ts)", () => {
+  it("routes /api/* requests to CMS D1 handler", async () => {
+    const db = new InMemoryD1();
+    const res = await worker.fetch(new Request("https://example.com/api/cms?action=status"), { DB: db });
+    assert.equal(res.status, 200);
+    const json = (await res.json()) as { ok: boolean; backend: string };
+    assert.equal(json.ok, true);
+    assert.equal(json.backend, "cloudflare-d1");
+  });
+
+  it("returns 503 on /api/* when DB binding is missing", async () => {
+    const res = await worker.fetch(new Request("https://example.com/api/cms?action=status"), {});
+    assert.equal(res.status, 503);
+  });
+
+  it("delegates non-API requests to env.ASSETS", async () => {
+    let fetchedUrl = "";
+    const res = await worker.fetch(new Request("https://example.com/index.html"), {
+      ASSETS: {
+        async fetch(req: Request) {
+          fetchedUrl = req.url;
+          return new Response("<h1>PSB NMB 232</h1>", {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          });
+        },
+      },
+    });
+    assert.equal(fetchedUrl, "https://example.com/index.html");
+    assert.equal(res.status, 200);
+    assert.equal(await res.text(), "<h1>PSB NMB 232</h1>");
+  });
+
+  it("returns 404 for non-API requests when env.ASSETS is unavailable", async () => {
+    const res = await worker.fetch(new Request("https://example.com/"), {});
+    assert.equal(res.status, 404);
   });
 });

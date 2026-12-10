@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server.ts", "js/content-store.test.ts", "functions/**/*.ts"]
+  "include": ["server.ts", "js/content-store.test.ts", "functions/**/*.ts", "src/**/*.ts"]
 }

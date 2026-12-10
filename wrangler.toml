@@ -1,12 +1,23 @@
 name = "psb-nmb-232"
+main = "src/worker.ts"
 compatibility_date = "2025-01-01"
-pages_build_output_dir = "dist-cloudflare"
+keep_vars = true
+
+[build]
+command = "npm run build:cloudflare"
+
+[assets]
+directory = "./dist-cloudflare"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
 
 # Binding Cloudflare D1 (Free Tier)
 # 1. Buat database: npx wrangler d1 create psb_nmb_db
-# 2. Ganti database_id di bawah dengan UUID dari output perintah di atas
+# 2. Hapus tanda '#' pada blok di bawah lalu isi database_id dengan UUID dari output di atas
 # 3. Terapkan tabel: npx wrangler d1 migrations apply psb_nmb_db --remote
-[[d1_databases]]
-binding = "DB"
-database_name = "psb_nmb_db"
-database_id = "041976c7-0ab4-4e2d-9348-466cfe5ba580"
+#
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "psb_nmb_db"
+# database_id = "TEMPEL_UUID_D1_ANDA_DI_SINI"
+# migrations_dir = "migrations"
