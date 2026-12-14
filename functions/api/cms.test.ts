@@ -350,6 +350,82 @@ describe("Cloudflare Pages D1 CMS handler", () => {
     );
     assert.equal(newLogin.status, 200);
   });
+
+  it("persists cross-page admin sessions via HttpOnly Partitioned cookies with CSRF checks and logout", async () => {
+    const db = new InMemoryD1();
+    const env = { DB: db };
+
+    const setupRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "rahasia123" }),
+      }),
+      env
+    );
+    assert.equal(setupRes.status, 200);
+    const setCookie = setupRes.headers.get("Set-Cookie") || "";
+    assert.ok(setCookie.includes("psbnmb_admin_session="));
+    assert.ok(setCookie.includes("HttpOnly"));
+    assert.ok(setCookie.includes("Secure"));
+    assert.ok(setCookie.includes("SameSite=None"));
+    assert.ok(setCookie.includes("Partitioned"));
+
+    const cookiePair = setCookie.split(";")[0];
+
+    // Cross-page navigation check: GET status with HttpOnly cookie returns authenticated: true
+    const statusRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=status", {
+        headers: { Cookie: cookiePair },
+      }),
+      env
+    );
+    const statusJson = (await statusRes.json()) as { authenticated: boolean };
+    assert.equal(statusJson.authenticated, true);
+
+    // Cross-site POST with cookie but without X-Requested-With or matching Origin is blocked (403)
+    const csrfBlocked = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=content_save", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Host: "example.com",
+          Origin: "https://evil.example.org",
+          Cookie: cookiePair,
+        },
+        body: JSON.stringify({ items: { "hero.title": { type: "text", text: "Evil" } } }),
+      }),
+      env
+    );
+    assert.equal(csrfBlocked.status, 403);
+
+    // Same-origin POST with cookie + X-Requested-With succeeds without Bearer token
+    const cookieSave = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=content_save", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Requested-With": "XMLHttpRequest",
+          Cookie: cookiePair,
+        },
+        body: JSON.stringify({ items: { "hero.title": { type: "text", text: "Sah" } } }),
+      }),
+      env
+    );
+    assert.equal(cookieSave.status, 200);
+
+    // Logout clears the session cookie
+    const logoutRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=logout", {
+        method: "POST",
+        headers: { "X-Requested-With": "XMLHttpRequest", Cookie: cookiePair },
+      }),
+      env
+    );
+    assert.equal(logoutRes.status, 200);
+    const clearedCookie = logoutRes.headers.get("Set-Cookie") || "";
+    assert.ok(clearedCookie.includes("Max-Age=0"));
+  });
 });
 
 describe("Cloudflare Worker entrypoint (src/worker.ts)", () => {

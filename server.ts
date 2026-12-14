@@ -118,13 +118,71 @@ function verifyToken(token: string, secret: string): boolean {
   }
 }
 
-function extractToken(req: Request): string {
+const ADMIN_COOKIE_NAME = "psbnmb_admin_session";
+const TOKEN_TTL_SEC = Math.floor(TOKEN_TTL_MS / 1000);
+
+function buildSessionCookie(token: string, maxAgeSec = TOKEN_TTL_SEC): string {
+  if (maxAgeSec <= 0) {
+    return `${ADMIN_COOKIE_NAME}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`;
+  }
+  return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=None; Partitioned`;
+}
+
+function parseCookieValue(cookieHeader: string, name: string): string {
+  if (!cookieHeader) return "";
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const k = part.slice(0, eqIdx).trim();
+    if (k === name) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        const decoded = decodeURIComponent(rawVal);
+        return /^[A-Za-z0-9_.-]+$/.test(decoded) ? decoded : "";
+      } catch {
+        return "";
+      }
+    }
+  }
+  return "";
+}
+
+function extractAuthToken(req: Request): { token: string; source: "header" | "cookie" | "none" } {
   const authHeader = req.headers.authorization || "";
   if (authHeader.startsWith("Bearer ")) {
-    return authHeader.slice(7).trim();
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return { token: bearer, source: "header" };
   }
   const alt = req.headers["x-admin-token"];
-  return typeof alt === "string" ? alt.trim() : "";
+  if (typeof alt === "string" && alt.trim()) {
+    return { token: alt.trim(), source: "header" };
+  }
+  const cookieHeader = typeof req.headers.cookie === "string" ? req.headers.cookie : "";
+  const cookieToken = parseCookieValue(cookieHeader, ADMIN_COOKIE_NAME);
+  if (cookieToken) return { token: cookieToken, source: "cookie" };
+  return { token: "", source: "none" };
+}
+
+function verifyCookieCsrf(req: Request): boolean {
+  const xrw = req.headers["x-requested-with"];
+  if (typeof xrw === "string" && xrw.trim().length > 0) return true;
+  const origin = typeof req.headers.origin === "string" ? req.headers.origin.trim() : "";
+  if (!origin) return false;
+  let originHost = "";
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  const xfHostRaw = req.headers["x-forwarded-host"];
+  const xfHost = (typeof xfHostRaw === "string" ? xfHostRaw : Array.isArray(xfHostRaw) ? xfHostRaw[0] : "")
+    .split(",")[0]
+    .trim()
+    .toLowerCase();
+  const host = typeof req.headers.host === "string" ? req.headers.host.trim().toLowerCase() : "";
+  const expectedHost = xfHost || host;
+  return Boolean(expectedHost && originHost === expectedHost);
 }
 
 function loadContent(): ContentPayload {
@@ -180,15 +238,20 @@ function requireAdmin(req: Request, res: Response, next: NextFunction): void {
     res.status(401).json({ ok: false, error: "Sandi admin belum diatur." });
     return;
   }
-  const token = extractToken(req);
+  const { token, source } = extractAuthToken(req);
   if (!verifyToken(token, auth.tokenSecret)) {
     res.status(401).json({ ok: false, error: "Sesi admin tidak valid atau telah berakhir." });
+    return;
+  }
+  if (source === "cookie" && !verifyCookieCsrf(req)) {
+    res.status(403).json({ ok: false, error: "Permintaan ditolak (verifikasi asal/CSRF gagal)." });
     return;
   }
   next();
 }
 
 const app = express();
+app.set("trust proxy", true);
 app.use(express.json({ limit: "4mb" }));
 
 // Block sensitive files & directories
@@ -220,7 +283,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 
 function handleStatus(req: Request, res: Response): void {
   const auth = loadAuthState();
-  const token = extractToken(req);
+  const { token } = extractAuthToken(req);
   const authenticated = auth ? verifyToken(token, auth.tokenSecret) : false;
   res.json({
     ok: true,
@@ -248,6 +311,7 @@ function handleSetup(req: Request, res: Response): void {
   };
   saveAuthState(auth);
   const token = createToken(auth.tokenSecret);
+  res.setHeader("Set-Cookie", buildSessionCookie(token));
   res.json({ ok: true, token });
 }
 
@@ -263,7 +327,13 @@ function handleLogin(req: Request, res: Response): void {
     return;
   }
   const token = createToken(auth.tokenSecret);
+  res.setHeader("Set-Cookie", buildSessionCookie(token));
   res.json({ ok: true, token });
+}
+
+function handleLogout(_req: Request, res: Response): void {
+  res.setHeader("Set-Cookie", buildSessionCookie("", 0));
+  res.json({ ok: true });
 }
 
 function handleChangePassword(req: Request, res: Response): void {
@@ -328,6 +398,7 @@ function dispatchCmsAction(req: Request, res: Response, next: NextFunction): voi
   if (req.method === "GET" && action === "status") return handleStatus(req, res);
   if (req.method === "POST" && action === "setup") return handleSetup(req, res);
   if (req.method === "POST" && action === "login") return handleLogin(req, res);
+  if (req.method === "POST" && action === "logout") return handleLogout(req, res);
   if (req.method === "POST" && action === "change_password") {
     return requireAdmin(req, res, () => handleChangePassword(req, res));
   }
@@ -351,6 +422,7 @@ app.all("/api/cms", dispatchCmsAction);
 app.get("/api/auth/status", handleStatus);
 app.post("/api/auth/setup", handleSetup);
 app.post("/api/auth/login", handleLogin);
+app.post("/api/auth/logout", handleLogout);
 app.post("/api/auth/change-password", requireAdmin, handleChangePassword);
 app.get("/api/content", handleContentGet);
 app.post("/api/content", requireAdmin, handleContentSave);

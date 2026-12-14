@@ -10,7 +10,15 @@
   var adminToken = "";
   var backendAvailable = false;
   var backendHasPassword = false;
-  var localUnlocked = false;
+  var backendAuthenticated = false;
+  var LOCAL_UNLOCK_KEY = "psbnmb_local_unlocked";
+  var localUnlocked = (function () {
+    try {
+      return window.sessionStorage.getItem(LOCAL_UNLOCK_KEY) === "1";
+    } catch (_e) {
+      return false;
+    }
+  })();
 
   var currentView = "articles"; // "articles" | "gallery" | "rapot" | "colors" | "content" | "sync" | "security" | "cloudflare"
   var activeSection = "all";
@@ -57,6 +65,14 @@
     }
   }
 
+  function safeSessionStorage() {
+    try {
+      return window.sessionStorage;
+    } catch (_e) {
+      return null;
+    }
+  }
+
   function applyCurrentState() {
     store.applyOverrides(document, state);
   }
@@ -98,7 +114,11 @@
         headers["X-Admin-Token"] = adminToken;
       }
       try {
-        var res = await fetch(base + "?action=status", { method: "GET", headers: headers });
+        var res = await fetch(base + "?action=status", {
+          method: "GET",
+          headers: headers,
+          credentials: "same-origin",
+        });
         var ctype = res.headers.get("content-type") || "";
         if (ctype.indexOf("application/json") === -1) continue;
         var json = await res.json();
@@ -106,6 +126,7 @@
           activeApiBase = base;
           backendAvailable = false;
           backendD1Missing = true;
+          backendAuthenticated = false;
           backendType = "local";
           return { ok: false, hasPassword: false, authenticated: false, d1Missing: true };
         }
@@ -114,6 +135,7 @@
           backendAvailable = true;
           backendType = json.backend || (base === "api.php" ? "php" : "cloudflare-d1");
           backendHasPassword = Boolean(json.hasPassword);
+          backendAuthenticated = Boolean(json.authenticated);
           if (!json.authenticated) adminToken = "";
           return json;
         }
@@ -122,13 +144,14 @@
       }
     }
     backendAvailable = false;
+    backendAuthenticated = false;
     backendType = "local";
     return { ok: false, hasPassword: false, authenticated: false };
   }
 
   async function apiRequest(action, options) {
     var opts = options || {};
-    var headers = Object.assign({}, opts.headers || {});
+    var headers = Object.assign({ "X-Requested-With": "XMLHttpRequest" }, opts.headers || {});
     if (adminToken) {
       headers["Authorization"] = "Bearer " + adminToken;
       headers["X-Admin-Token"] = adminToken;
@@ -137,6 +160,7 @@
     return fetchJsonSafely(url, {
       method: opts.method || "GET",
       headers: headers,
+      credentials: "same-origin",
       body: opts.body,
     });
   }
@@ -167,7 +191,7 @@
       showMessage("Backend server/D1 tidak aktif. Perubahan tersimpan di LocalStorage browser.", true);
       return false;
     }
-    if (!adminToken) {
+    if (!isServerAuthenticated()) {
       showMessage("Masuk dengan sandi admin terlebih dahulu untuk menyinkronkan ke " + getBackendLabel() + ".", true);
       return false;
     }
@@ -436,8 +460,12 @@
     box.className = "psb-adm-msg show " + (isError ? "err" : "ok");
   }
 
+  function isServerAuthenticated() {
+    return Boolean(backendAvailable && (adminToken || backendAuthenticated));
+  }
+
   function isUnlocked() {
-    return Boolean(adminToken || localUnlocked);
+    return backendAvailable ? isServerAuthenticated() : Boolean(localUnlocked);
   }
 
   async function openDashboard() {
@@ -612,7 +640,7 @@
     }
 
     inspectBtn.style.display = "inline-flex";
-    syncBtn.style.display = backendAvailable && adminToken ? "inline-flex" : "none";
+    syncBtn.style.display = isServerAuthenticated() ? "inline-flex" : "none";
 
     var viewTitle = "Form Sunting Konten";
     var crumbTail = activeSection === "all" ? "Semua Konten" : activeSection;
@@ -683,6 +711,10 @@
         '</div>';
       document.getElementById("psb-adm-local-unlock").addEventListener("click", function () {
         localUnlocked = true;
+        var ss = safeSessionStorage();
+        if (ss) {
+          try { ss.setItem(LOCAL_UNLOCK_KEY, "1"); } catch (_e) {}
+        }
         renderDashboard();
       });
       return;
@@ -717,8 +749,9 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ password: pass }),
           });
-          adminToken = res.token;
+          adminToken = res.token || "";
           backendHasPassword = true;
+          backendAuthenticated = true;
           renderDashboard();
         } catch (err) {
           showMessage(err.message || "Gagal menyimpan sandi admin.", true);
@@ -745,7 +778,8 @@
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ password: pass }),
         });
-        adminToken = res.token;
+        adminToken = res.token || "";
+        backendAuthenticated = true;
         renderDashboard();
         if (state.dirty) {
           showMessage("Berhasil masuk. Ada ubahan LocalStorage yang siap disinkronkan.", false);
@@ -1103,7 +1137,7 @@
 
       fileInput.addEventListener("change", async function () {
         if (!this.files || !this.files[0]) return;
-        if (!backendAvailable || !adminToken) {
+        if (!isServerAuthenticated()) {
           showMessage("Unggah berkas langsung memerlukan koneksi backend (" + getBackendLabel() + "). Masuk ke backend atau isi Path/URL gambar.", true);
           return;
         }
@@ -1161,7 +1195,7 @@
 
       state.items[item.key] = entry;
       persistLocal(true);
-      if (backendAvailable && adminToken) {
+      if (isServerAuthenticated()) {
         await syncToServer();
       } else {
         showMessage("Disimpan di LocalStorage browser.", false);
@@ -1173,7 +1207,7 @@
       if (state.items && state.items[item.key]) {
         delete state.items[item.key];
         persistLocal(true);
-        if (backendAvailable && adminToken) {
+        if (isServerAuthenticated()) {
           await syncToServer();
         } else {
           showMessage("Dikembalikan ke konten asli di LocalStorage.", false);
@@ -1240,7 +1274,7 @@
     if (fileInput) {
       fileInput.addEventListener("change", async function () {
         if (!this.files || !this.files[0]) return;
-        if (!backendAvailable || !adminToken) {
+        if (!isServerAuthenticated()) {
           showMessage("Unggah berkas langsung memerlukan koneksi backend (" + getBackendLabel() + "). Masuk ke backend atau gunakan Path/Preset gambar.", true);
           return;
         }
@@ -1482,7 +1516,7 @@
       artEditorHistory = [];
       artEditorHistoryIndex = -1;
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Artikel baru ditambahkan. Silakan lengkapi judul & isi lalu klik Simpan Artikel.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderArticlesWorkspace(ws);
@@ -1648,7 +1682,7 @@
       }
 
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Artikel berhasil disimpan di LocalStorage browser.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderArticlesWorkspace(ws);
@@ -1662,13 +1696,13 @@
         if (idx >= 0) state.collections.articles[idx] = rec;
         else state.collections.articles.push(rec);
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage(nextDeleted ? "Artikel bawaan disembunyikan." : "Artikel bawaan dipulihkan.", false);
       } else {
         state.collections.articles = state.collections.articles.filter(function (x) { return x.id !== selectedArt.id; });
         selectedArticleId = "";
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Artikel tambahan dihapus.", false);
       }
       renderSidebar(store.scanEditableCatalog(document));
@@ -1680,7 +1714,7 @@
       revertBtn.addEventListener("click", async function () {
         state.collections.articles = state.collections.articles.filter(function (x) { return x.id !== selectedArt.id; });
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Artikel dikembalikan ke versi bawaan asli.", false);
         renderSidebar(store.scanEditableCatalog(document));
         renderArticlesWorkspace(ws);
@@ -1885,7 +1919,7 @@
       galleryCatFilter = "all";
       gallerySearchQuery = "";
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Item galeri baru ditambahkan. Silakan ubah detail lalu klik Simpan Galeri.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderGalleryWorkspace(ws);
@@ -1971,7 +2005,7 @@
       }
 
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Item galeri berhasil disimpan di LocalStorage browser.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderGalleryWorkspace(ws);
@@ -1985,13 +2019,13 @@
         if (idx >= 0) state.collections.gallery[idx] = rec;
         else state.collections.gallery.push(rec);
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage(nextDeleted ? "Item galeri disembunyikan." : "Item galeri dipulihkan.", false);
       } else {
         state.collections.gallery = state.collections.gallery.filter(function (x) { return x.id !== selectedGal.id; });
         selectedGalleryId = "";
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Item galeri dihapus.", false);
       }
       renderSidebar(store.scanEditableCatalog(document));
@@ -2003,7 +2037,7 @@
       revertBtn.addEventListener("click", async function () {
         state.collections.gallery = state.collections.gallery.filter(function (x) { return x.id !== selectedGal.id; });
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Item galeri dikembalikan ke versi bawaan asli.", false);
         renderSidebar(store.scanEditableCatalog(document));
         renderGalleryWorkspace(ws);
@@ -2133,7 +2167,7 @@
           delete state.items["kontak.rapot.putera"];
         }
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Tautan Pengisian Rapot dikembalikan ke bawaan.", false);
         renderSidebar(store.scanEditableCatalog(document));
         renderRapotWorkspace(ws);
@@ -2166,7 +2200,7 @@
           delete state.items["kontak.rapot.putera"];
         }
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Pengisian Rapot berhasil disimpan ke LocalStorage.", false);
         rapotLinksDraft = null;
         renderSidebar(store.scanEditableCatalog(document));
@@ -2342,7 +2376,7 @@
         delete state.collections.rapotPages[unitKey];
         rapotPageDrafts[unitKey] = null;
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Halaman rapot " + unitKey + " dikembalikan ke bawaan asli.", false);
         renderSidebar(store.scanEditableCatalog(document));
         renderRapotWorkspace(ws);
@@ -2370,7 +2404,7 @@
         state.collections.rapotPages[unitKey] = JSON.parse(JSON.stringify(pageDraft));
         rapotPageDrafts[unitKey] = null;
         persistLocal(true);
-        if (backendAvailable && adminToken) await syncToServer();
+        if (isServerAuthenticated()) await syncToServer();
         else showMessage("Halaman " + targetPageFile + " berhasil disimpan di LocalStorage.", false);
         renderSidebar(store.scanEditableCatalog(document));
         renderRapotWorkspace(ws);
@@ -2703,7 +2737,7 @@
       colorsDraft = {};
       state.collections.themeColors = {};
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Semua warna dikembalikan ke warna standar pesantren.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderColorsWorkspace(ws);
@@ -2714,7 +2748,7 @@
       state.collections.themeColors = sanitized;
       colorsDraft = store.sanitizeThemeColors(sanitized);
       persistLocal(true);
-      if (backendAvailable && adminToken) await syncToServer();
+      if (isServerAuthenticated()) await syncToServer();
       else showMessage("Pengaturan warna & tema disimpan di LocalStorage.", false);
       renderSidebar(store.scanEditableCatalog(document));
       renderColorsWorkspace(ws);
@@ -2785,7 +2819,7 @@
           var parsed = JSON.parse(String(reader.result || "{}"));
           state = store.sanitizePayload(parsed);
           persistLocal(true);
-          if (backendAvailable && adminToken) await syncToServer();
+          if (isServerAuthenticated()) await syncToServer();
           else showMessage("Cadangan JSON berhasil diterapkan ke LocalStorage.", false);
           renderSyncWorkspace(ws);
         } catch (_e) {
@@ -2797,7 +2831,7 @@
     document.getElementById("psb-reset-all-btn").addEventListener("click", async function () {
       state = store.sanitizePayload(null);
       persistLocal(true);
-      if (backendAvailable && adminToken) {
+      if (isServerAuthenticated()) {
         await syncToServer();
       } else {
         showMessage("Semua konten dikembalikan ke bawaan.", false);
@@ -2811,7 +2845,7 @@
       '<div class="adm-card accent-green" style="max-width:520px;">' +
       '  <div class="adm-card-head"><h4 class="adm-card-title">Pengaturan Sandi Administrator</h4></div>' +
       '  <div class="adm-card-body">' +
-      (backendAvailable && adminToken
+      (isServerAuthenticated()
         ? '<form id="psb-chg-pass-form">' +
           '  <div class="adm-field"><label for="psb-old-pass">Sandi Lama</label><input id="psb-old-pass" type="password" class="adm-input" required autocomplete="current-password" /></div>' +
           '  <div class="adm-field"><label for="psb-new-pass">Sandi Baru (minimal 6 karakter)</label><input id="psb-new-pass" type="password" class="adm-input" minlength="6" required autocomplete="new-password" /></div>' +
@@ -2844,9 +2878,21 @@
         }
       });
     }
-    document.getElementById("psb-logout-btn").addEventListener("click", function () {
+    document.getElementById("psb-logout-btn").addEventListener("click", async function () {
+      if (backendAvailable) {
+        try {
+          await apiRequest("logout", { method: "POST" });
+        } catch (_e) {
+          // clear local UI session regardless
+        }
+      }
       adminToken = "";
+      backendAuthenticated = false;
       localUnlocked = false;
+      var ss = safeSessionStorage();
+      if (ss) {
+        try { ss.removeItem(LOCAL_UNLOCK_KEY); } catch (_e) {}
+      }
       renderDashboard();
     });
   }

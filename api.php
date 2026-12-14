@@ -48,7 +48,16 @@ function safeWriteJson(string $path, array $data): bool {
     return $written !== false;
 }
 
-function getBearerToken(): string {
+const ADMIN_COOKIE_NAME = 'psbnmb_admin_session';
+
+function sendSessionCookie(string $token, int $maxAgeSec): void {
+    $cookieVal = $maxAgeSec <= 0
+        ? ADMIN_COOKIE_NAME . '=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned'
+        : ADMIN_COOKIE_NAME . '=' . rawurlencode($token) . '; Path=/; Max-Age=' . $maxAgeSec . '; HttpOnly; Secure; SameSite=None; Partitioned';
+    header('Set-Cookie: ' . $cookieVal, false);
+}
+
+function extractAuthToken(): array {
     $auth = $_SERVER['HTTP_AUTHORIZATION']
         ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
         ?? '';
@@ -62,10 +71,41 @@ function getBearerToken(): string {
         }
     }
     if (preg_match('/Bearer\s+(.+)$/i', $auth, $matches)) {
-        return trim($matches[1]);
+        $bearer = trim($matches[1]);
+        if ($bearer !== '') {
+            return ['token' => $bearer, 'source' => 'header'];
+        }
     }
-    $alt = $_SERVER['HTTP_X_ADMIN_TOKEN'] ?? '';
-    return trim((string)$alt);
+    $alt = trim((string)($_SERVER['HTTP_X_ADMIN_TOKEN'] ?? ''));
+    if ($alt !== '') {
+        return ['token' => $alt, 'source' => 'header'];
+    }
+    $cookieToken = trim((string)($_COOKIE[ADMIN_COOKIE_NAME] ?? ''));
+    if ($cookieToken !== '' && preg_match('/^[A-Za-z0-9_.-]+$/', $cookieToken)) {
+        return ['token' => $cookieToken, 'source' => 'cookie'];
+    }
+    return ['token' => '', 'source' => 'none'];
+}
+
+function verifyCookieCsrf(): bool {
+    $xrw = trim((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? ''));
+    if ($xrw !== '') {
+        return true;
+    }
+    $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+    if ($origin === '') {
+        return false;
+    }
+    $parsed = @parse_url($origin);
+    if (!is_array($parsed) || empty($parsed['host'])) {
+        return false;
+    }
+    $originHost = strtolower($parsed['host']) . (isset($parsed['port']) ? ':' . $parsed['port'] : '');
+    $xfHostRaw = (string)($_SERVER['HTTP_X_FORWARDED_HOST'] ?? '');
+    $xfHost = strtolower(trim(explode(',', $xfHostRaw)[0]));
+    $host = strtolower(trim((string)($_SERVER['HTTP_HOST'] ?? '')));
+    $expectedHost = $xfHost !== '' ? $xfHost : $host;
+    return $expectedHost !== '' && $originHost === $expectedHost;
 }
 
 function base64UrlEncode(string $data): string {
@@ -502,9 +542,12 @@ function requireAdminAuth(string $authFile): array {
     if (!$auth) {
         jsonResponse(['ok' => false, 'error' => 'Sandi admin belum diatur.'], 401);
     }
-    $token = getBearerToken();
-    if (!verifyToken($token, $auth['tokenSecret'])) {
+    $extracted = extractAuthToken();
+    if (!verifyToken($extracted['token'], $auth['tokenSecret'])) {
         jsonResponse(['ok' => false, 'error' => 'Sesi admin tidak valid atau telah berakhir.'], 401);
+    }
+    if ($extracted['source'] === 'cookie' && !verifyCookieCsrf()) {
+        jsonResponse(['ok' => false, 'error' => 'Permintaan ditolak (verifikasi asal/CSRF gagal).'], 403);
     }
     return $auth;
 }
@@ -516,14 +559,19 @@ $action = trim((string)($_GET['action'] ?? 'content_get'));
 
 if ($method === 'GET' && $action === 'status') {
     $auth = loadAuthState($authFile);
-    $token = getBearerToken();
-    $authenticated = $auth ? verifyToken($token, $auth['tokenSecret']) : false;
+    $extracted = extractAuthToken();
+    $authenticated = $auth ? verifyToken($extracted['token'], $auth['tokenSecret']) : false;
     jsonResponse([
         'ok' => true,
         'backend' => 'php',
         'hasPassword' => (bool)$auth,
         'authenticated' => $authenticated,
     ]);
+}
+
+if ($method === 'POST' && $action === 'logout') {
+    sendSessionCookie('', 0);
+    jsonResponse(['ok' => true]);
 }
 
 if ($method === 'POST' && $action === 'setup') {
@@ -543,7 +591,9 @@ if ($method === 'POST' && $action === 'setup') {
     if (!safeWriteJson($authFile, $state)) {
         jsonResponse(['ok' => false, 'error' => 'Gagal menyimpan sandi admin ke server.'], 500);
     }
-    jsonResponse(['ok' => true, 'token' => createToken($state['tokenSecret'])]);
+    $token = createToken($state['tokenSecret']);
+    sendSessionCookie($token, 12 * 3600);
+    jsonResponse(['ok' => true, 'token' => $token]);
 }
 
 if ($method === 'POST' && $action === 'login') {
@@ -556,7 +606,9 @@ if ($method === 'POST' && $action === 'login') {
     if (!password_verify($password, $auth['passwordHash'])) {
         jsonResponse(['ok' => false, 'error' => 'Sandi admin salah.'], 401);
     }
-    jsonResponse(['ok' => true, 'token' => createToken($auth['tokenSecret'])]);
+    $token = createToken($auth['tokenSecret']);
+    sendSessionCookie($token, 12 * 3600);
+    jsonResponse(['ok' => true, 'token' => $token]);
 }
 
 if ($method === 'POST' && $action === 'change_password') {

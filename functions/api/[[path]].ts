@@ -159,13 +159,29 @@ const SCHEMA_STATEMENTS = [
   "CREATE TABLE IF NOT EXISTS media_assets (id TEXT PRIMARY KEY, mime TEXT NOT NULL, size_bytes INTEGER NOT NULL, data_base64 TEXT NOT NULL, created_at TEXT NOT NULL)",
 ];
 
-function jsonResponse(data: unknown, status = 200): Response {
+const ADMIN_COOKIE_NAME = "psbnmb_admin_session";
+const TOKEN_TTL_SEC = Math.floor(TOKEN_TTL_MS / 1000);
+
+function buildSessionCookie(token: string, maxAgeSec = TOKEN_TTL_SEC): string {
+  if (maxAgeSec <= 0) {
+    return `${ADMIN_COOKIE_NAME}=; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; Secure; SameSite=None; Partitioned`;
+  }
+  return `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; Max-Age=${maxAgeSec}; HttpOnly; Secure; SameSite=None; Partitioned`;
+}
+
+function jsonResponse(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+  });
+  if (extraHeaders) {
+    for (const [k, v] of Object.entries(extraHeaders)) {
+      headers.set(k, v);
+    }
+  }
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store",
-    },
+    headers,
   });
 }
 
@@ -681,12 +697,54 @@ async function loadAuthConfig(db: D1Database, env: CloudflareEnv): Promise<Admin
   return row;
 }
 
-function extractToken(request: Request): string {
+function parseCookieValue(cookieHeader: string, name: string): string {
+  if (!cookieHeader) return "";
+  const parts = cookieHeader.split(";");
+  for (const part of parts) {
+    const eqIdx = part.indexOf("=");
+    if (eqIdx === -1) continue;
+    const k = part.slice(0, eqIdx).trim();
+    if (k === name) {
+      const rawVal = part.slice(eqIdx + 1).trim();
+      try {
+        const decoded = decodeURIComponent(rawVal);
+        return /^[A-Za-z0-9_.-]+$/.test(decoded) ? decoded : "";
+      } catch {
+        return "";
+      }
+    }
+  }
+  return "";
+}
+
+function extractAuthToken(request: Request): { token: string; source: "header" | "cookie" | "none" } {
   const authHeader = request.headers.get("Authorization") || "";
   if (authHeader.startsWith("Bearer ")) {
-    return authHeader.slice(7).trim();
+    const bearer = authHeader.slice(7).trim();
+    if (bearer) return { token: bearer, source: "header" };
   }
-  return (request.headers.get("X-Admin-Token") || "").trim();
+  const alt = (request.headers.get("X-Admin-Token") || "").trim();
+  if (alt) return { token: alt, source: "header" };
+  const cookieToken = parseCookieValue(request.headers.get("Cookie") || "", ADMIN_COOKIE_NAME);
+  if (cookieToken) return { token: cookieToken, source: "cookie" };
+  return { token: "", source: "none" };
+}
+
+function verifyCookieCsrf(request: Request): boolean {
+  const xrw = (request.headers.get("X-Requested-With") || "").trim();
+  if (xrw.length > 0) return true;
+  const origin = (request.headers.get("Origin") || "").trim();
+  if (!origin) return false;
+  let originHost = "";
+  try {
+    originHost = new URL(origin).host.toLowerCase();
+  } catch {
+    return false;
+  }
+  const forwardedHost = (request.headers.get("X-Forwarded-Host") || "").split(",")[0].trim().toLowerCase();
+  const host = (request.headers.get("Host") || "").trim().toLowerCase();
+  const expectedHost = forwardedHost || host;
+  return Boolean(expectedHost && originHost === expectedHost);
 }
 
 async function readJsonBody(request: Request): Promise<Record<string, unknown> | null> {
@@ -814,6 +872,7 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
     if (pathname === "/api/auth/status") action = "status";
     else if (pathname === "/api/auth/setup") action = "setup";
     else if (pathname === "/api/auth/login") action = "login";
+    else if (pathname === "/api/auth/logout") action = "logout";
     else if (pathname === "/api/auth/change-password") action = "change_password";
     else if (pathname === "/api/content") action = request.method === "POST" ? "content_save" : "content_get";
     else if (pathname === "/api/upload") action = "upload";
@@ -822,7 +881,7 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
 
   if (request.method === "GET" && action === "status") {
     const auth = await loadAuthConfig(db, env);
-    const token = extractToken(request);
+    const { token } = extractAuthToken(request);
     const authenticated = auth ? await verifyAdminToken(token, auth.token_secret) : false;
     return jsonResponse({
       ok: true,
@@ -830,6 +889,12 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
       d1Bound: true,
       hasPassword: Boolean(auth),
       authenticated,
+    });
+  }
+
+  if (request.method === "POST" && action === "logout") {
+    return jsonResponse({ ok: true }, 200, {
+      "Set-Cookie": buildSessionCookie("", 0),
     });
   }
 
@@ -851,7 +916,9 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
       .bind(passwordHash, tokenSecret, now)
       .run();
     const token = await createAdminToken(tokenSecret);
-    return jsonResponse({ ok: true, token });
+    return jsonResponse({ ok: true, token }, 200, {
+      "Set-Cookie": buildSessionCookie(token),
+    });
   }
 
   if (request.method === "POST" && action === "login") {
@@ -868,7 +935,9 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
       return jsonResponse({ ok: false, error: "Sandi admin salah." }, 401);
     }
     const token = await createAdminToken(auth.token_secret);
-    return jsonResponse({ ok: true, token });
+    return jsonResponse({ ok: true, token }, 200, {
+      "Set-Cookie": buildSessionCookie(token),
+    });
   }
 
   if (request.method === "GET" && action === "content_get") {
@@ -881,10 +950,13 @@ export async function handleCmsRequest(request: Request, env: CloudflareEnv): Pr
   if (!auth) {
     return jsonResponse({ ok: false, error: "Sandi admin belum diatur." }, 401);
   }
-  const token = extractToken(request);
+  const { token, source } = extractAuthToken(request);
   const isValid = await verifyAdminToken(token, auth.token_secret);
   if (!isValid) {
     return jsonResponse({ ok: false, error: "Sesi admin tidak valid atau telah berakhir." }, 401);
+  }
+  if (source === "cookie" && !verifyCookieCsrf(request)) {
+    return jsonResponse({ ok: false, error: "Permintaan ditolak (verifikasi asal/CSRF gagal)." }, 403);
   }
 
   if (request.method === "POST" && action === "change_password") {
