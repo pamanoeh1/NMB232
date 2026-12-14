@@ -251,6 +251,11 @@ describe("Cloudflare Pages D1 CMS handler", () => {
                 classes: [{ id: "k1", name: "Kelas 1", links: [{ id: "r1", label: "1 A", href: "https://docs.google.com/spreadsheets/1" }] }],
               },
             },
+            themeColors: {
+              accentColor: "#12804a",
+              lightTextColor: "#1c1917",
+              darkTextColor: "not-a-color; } body { color: red",
+            },
           },
         }),
       }),
@@ -270,6 +275,7 @@ describe("Cloudflare Pages D1 CMS handler", () => {
           rapotHeading: string;
           rapotLinks: Array<{ id: string; linkText: string }>;
           rapotPages: { puteri?: { classes: Array<{ name: string }> } };
+          themeColors: Record<string, string>;
         };
       };
     };
@@ -282,6 +288,10 @@ describe("Cloudflare Pages D1 CMS handler", () => {
     assert.equal(getRes.data.collections.rapotHeading, "Pengisian rapot online:");
     assert.equal(getRes.data.collections.rapotLinks[0].linkText, "buka di sini.");
     assert.equal(getRes.data.collections.rapotPages.puteri?.classes[0].name, "Kelas 1");
+    assert.deepEqual(getRes.data.collections.themeColors, {
+      accentColor: "#12804a",
+      lightTextColor: "#1c1917",
+    });
 
     // 5. Upload compressed image to D1 and retrieve via /api/media/:id
     const pngBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13]);

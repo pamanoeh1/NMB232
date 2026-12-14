@@ -97,8 +97,73 @@
     };
   }
 
+  var DEFAULT_SECTION_ORDER = ["about-me", "resume", "portfolio", "blog", "contact"];
+
+  function normalizeSectionId(sectionId) {
+    return String(sectionId || "")
+      .replace(/^#/, "")
+      .split("/")[0]
+      .trim();
+  }
+
+  function resolveSectionDirection(fromId, toId, sectionOrder) {
+    var from = normalizeSectionId(fromId);
+    var to = normalizeSectionId(toId);
+    if (!to || from === to) return "none";
+
+    var order = Array.isArray(sectionOrder) && sectionOrder.length ? sectionOrder : DEFAULT_SECTION_ORDER;
+    var fromIdx = order.indexOf(from);
+    var toIdx = order.indexOf(to);
+
+    if (fromIdx === -1 || toIdx === -1) return "forward";
+    return toIdx > fromIdx ? "forward" : "backward";
+  }
+
+  function resolveSectionTransitionClasses(fromId, toId, options) {
+    var opts = options || {};
+    var direction = resolveSectionDirection(fromId, toId, opts.sectionOrder);
+    if (direction === "none") {
+      return {
+        active: false,
+        direction: "none",
+        inClass: "",
+        outClass: "",
+        durationMs: 0,
+      };
+    }
+
+    if (opts.reducedMotion) {
+      return {
+        active: true,
+        direction: direction,
+        inClass: "animated-section-smoothFadeIn animated-section-ontop",
+        outClass: "animated-section-smoothFadeOut",
+        durationMs: 140,
+      };
+    }
+
+    if (direction === "backward") {
+      return {
+        active: true,
+        direction: "backward",
+        inClass: "animated-section-smoothPrevIn animated-section-ontop",
+        outClass: "animated-section-smoothPrevOut",
+        durationMs: 320,
+      };
+    }
+
+    return {
+      active: true,
+      direction: "forward",
+      inClass: "animated-section-smoothNextIn animated-section-ontop",
+      outClass: "animated-section-smoothNextOut",
+      durationMs: 320,
+    };
+  }
+
   return {
     THEME_STORAGE_KEY: THEME_STORAGE_KEY,
+    DEFAULT_SECTION_ORDER: DEFAULT_SECTION_ORDER,
     normalizeTheme: normalizeTheme,
     resolveNextTheme: resolveNextTheme,
     normalizeSearchText: normalizeSearchText,
@@ -107,5 +172,8 @@
     matchesCategoryClass: matchesCategoryClass,
     evaluateArticleMatch: evaluateArticleMatch,
     evaluateSejarahSectionMatch: evaluateSejarahSectionMatch,
+    normalizeSectionId: normalizeSectionId,
+    resolveSectionDirection: resolveSectionDirection,
+    resolveSectionTransitionClasses: resolveSectionTransitionClasses,
   };
 });

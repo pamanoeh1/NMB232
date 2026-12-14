@@ -273,6 +273,51 @@
     return cleaned.slice(0, 30000);
   }
 
+  var DEFAULT_THEME_COLORS = {
+    accentColor: "#009a4c",
+    darkBgColor: "#222222",
+    darkCardColor: "#252525",
+    darkHeadingColor: "#eeeeee",
+    darkTextColor: "#d5d5d5",
+    darkLinkColor: "#009a4c",
+    lightBgColor: "#faf9f5",
+    lightCardColor: "#ffffff",
+    lightHeadingColor: "#1c1917",
+    lightTextColor: "#292524",
+    lightLinkColor: "#007a3d",
+  };
+
+  var THEME_COLOR_KEYS = Object.keys(DEFAULT_THEME_COLORS);
+
+  function normalizeHexColor(val) {
+    if (typeof val !== "string") return "";
+    var trimmed = val.trim();
+    var m3 = trimmed.match(/^#([0-9a-fA-F]{3})$/);
+    if (m3) {
+      var h = m3[1].toLowerCase();
+      return "#" + h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    }
+    if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+      return trimmed.toLowerCase();
+    }
+    return "";
+  }
+
+  function sanitizeThemeColors(raw) {
+    var out = {};
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+    for (var i = 0; i < THEME_COLOR_KEYS.length; i++) {
+      var key = THEME_COLOR_KEYS[i];
+      var cleanHex = normalizeHexColor(raw[key]);
+      if (cleanHex) out[key] = cleanHex;
+    }
+    return out;
+  }
+
+  function hasThemeColorsData(colors) {
+    return Boolean(colors && typeof colors === "object" && Object.keys(sanitizeThemeColors(colors)).length > 0);
+  }
+
   function createEmptyCollections() {
     return {
       articles: [],
@@ -280,6 +325,7 @@
       rapotHeading: "",
       rapotLinks: [],
       rapotPages: {},
+      themeColors: {},
     };
   }
 
@@ -469,6 +515,10 @@
       }
     }
 
+    if (raw.themeColors && typeof raw.themeColors === "object" && !Array.isArray(raw.themeColors)) {
+      col.themeColors = sanitizeThemeColors(raw.themeColors);
+    }
+
     return col;
   }
 
@@ -479,6 +529,7 @@
     if (typeof collections.rapotHeading === "string" && collections.rapotHeading.length > 0) return true;
     if (Array.isArray(collections.rapotLinks) && collections.rapotLinks.length > 0) return true;
     if (collections.rapotPages && (collections.rapotPages.puteri || collections.rapotPages.putera)) return true;
+    if (hasThemeColorsData(collections.themeColors)) return true;
     return false;
   }
 
@@ -1215,9 +1266,94 @@
     }
   }
 
+  function buildThemeColorCss(rawColors) {
+    var c = sanitizeThemeColors(rawColors);
+    var rules = [];
+    if (c.accentColor) {
+      rules.push(
+        ".menu-toggle,.knowledges li,.skills-second-style .skill-percentage,.single-page-content .post-content .spoiler,html.theme-light .section-content .btn-primary,html.theme-light .single-page-content .btn-primary,html:not(.theme-light) .page .btn-primary:hover,html:not(.theme-light) .page .btn-primary:focus,.testimonials.owl-carousel .owl-nav .owl-prev:hover,.testimonials.owl-carousel .owl-nav .owl-next:hover,.ajax-page-nav>div.nav-item a:hover,.share-buttons a:hover{background-color:" + c.accentColor + ";border-color:" + c.accentColor + ";}" +
+        ".btn-primary,.lmpixels-arrows-nav,.timeline-second-style .divider::after,html.theme-light .timeline-second-style .divider::after{border-color:" + c.accentColor + ";}" +
+        "ul.main-menu a.active,ul.main-menu a:hover,.lmpixels-arrows-nav div:hover,.info-block-w-icon i,.lm-info-block i,.Teks_Sejarah strong,.ci-text strong,.block-title h3 span,.grid-filters li.active a,html.theme-light .Teks_Sejarah strong,html.theme-light .ci-text strong,html.theme-light .block-title h3 span,html.theme-light .grid-filters li.active a,html.theme-light ul.main-menu a.active,html.theme-light ul.main-menu a:hover{color:" + c.accentColor + ";}"
+      );
+    }
+    if (c.darkBgColor) {
+      rules.push(
+        "html:not(.theme-light) body,html:not(.theme-light) .section-content,html:not(.theme-light) .single-page-content,html:not(.theme-light) .ajax-page-content{background-color:" + c.darkBgColor + ";}"
+      );
+    }
+    if (c.darkCardColor) {
+      rules.push(
+        "html:not(.theme-light) .single-page-content .post-content,html:not(.theme-light) .blog-card,html:not(.theme-light) .fun-fact,html:not(.theme-light) .lm-info-block,html:not(.theme-light) .testimonial{background-color:" + c.darkCardColor + ";}"
+      );
+    }
+    if (c.darkHeadingColor) {
+      rules.push(
+        "html:not(.theme-light) .section-content h1,html:not(.theme-light) .section-content h2,html:not(.theme-light) .section-content h3,html:not(.theme-light) .section-content h4,html:not(.theme-light) .section-content h5,html:not(.theme-light) .section-content h6,html:not(.theme-light) .single-page-content h1,html:not(.theme-light) .single-page-content h2,html:not(.theme-light) .single-page-content h3,html:not(.theme-light) .single-page-content h4,html:not(.theme-light) .single-page-content .post-content h1,html:not(.theme-light) .single-page-content .post-content h2,html:not(.theme-light) .single-page-content .post-content h3,html:not(.theme-light) .single-page-content .post-content .entry-title,html:not(.theme-light) .ajax-page-content h1,html:not(.theme-light) .ajax-page-content h2,html:not(.theme-light) .ajax-page-content h3{color:" + c.darkHeadingColor + ";}"
+      );
+    }
+    if (c.darkTextColor) {
+      rules.push(
+        "html:not(.theme-light) .section-content,html:not(.theme-light) .section-content p,html:not(.theme-light) .single-page-content,html:not(.theme-light) .single-page-content .post-content,html:not(.theme-light) .single-page-content .post-content p,html:not(.theme-light) .single-page-content .post-content li,html:not(.theme-light) .single-page-content p,html:not(.theme-light) .single-page-content header.entry-header p,html:not(.theme-light) .single-page-content .post-content header.entry-header p,html:not(.theme-light) .Teks_Sejarah p,html:not(.theme-light) .Teks_Sejarah li,html:not(.theme-light) .ajax-page-content p,html:not(.theme-light) .ajax-page-content li{color:" + c.darkTextColor + ";}"
+      );
+    }
+    if (c.darkLinkColor) {
+      rules.push(
+        "html:not(.theme-light) .section-content a:not(.btn):not(.filter),html:not(.theme-light) .single-page-content a:not(.btn),html:not(.theme-light) .ajax-page-content a:not(.btn){color:" + c.darkLinkColor + ";}" +
+        "html:not(.theme-light) .single-page-content .post-content .gallery-item a{color:#1b5e20;}"
+      );
+    }
+    if (c.lightBgColor) {
+      rules.push(
+        "html.theme-light body,html.theme-light .section-content,html.theme-light .single-page-content,html.theme-light .ajax-page-content{background-color:" + c.lightBgColor + ";}"
+      );
+    }
+    if (c.lightCardColor) {
+      rules.push(
+        "html.theme-light .single-page-content .post-content,html.theme-light .blog-card,html.theme-light .fun-fact,html.theme-light .lm-info-block,html.theme-light .testimonial{background-color:" + c.lightCardColor + ";}"
+      );
+    }
+    if (c.lightHeadingColor) {
+      rules.push(
+        "html.theme-light .section-content h1,html.theme-light .section-content h2,html.theme-light .section-content h3,html.theme-light .section-content h4,html.theme-light .section-content h5,html.theme-light .section-content h6,html.theme-light .single-page-content h1,html.theme-light .single-page-content h2,html.theme-light .single-page-content h3,html.theme-light .single-page-content h4,html.theme-light .single-page-content .post-content h1,html.theme-light .single-page-content .post-content h2,html.theme-light .single-page-content .post-content h3,html.theme-light .single-page-content .post-content .entry-title,html.theme-light .ajax-page-content h1,html.theme-light .ajax-page-content h2,html.theme-light .ajax-page-content h3{color:" + c.lightHeadingColor + ";}"
+      );
+    }
+    if (c.lightTextColor) {
+      rules.push(
+        "html.theme-light .section-content,html.theme-light .section-content p,html.theme-light .single-page-content,html.theme-light .single-page-content .post-content,html.theme-light .single-page-content .post-content p,html.theme-light .single-page-content .post-content li,html.theme-light .single-page-content p,html.theme-light .single-page-content header.entry-header p,html.theme-light .single-page-content .post-content header.entry-header p,html.theme-light .Teks_Sejarah p,html.theme-light .Teks_Sejarah li,html.theme-light .ajax-page-content p,html.theme-light .ajax-page-content li{color:" + c.lightTextColor + ";}"
+      );
+    }
+    if (c.lightLinkColor) {
+      rules.push(
+        "html.theme-light .section-content a:not(.btn):not(.filter),html.theme-light .single-page-content a:not(.btn),html.theme-light .ajax-page-content a:not(.btn){color:" + c.lightLinkColor + ";}"
+      );
+    }
+    return rules.join("\n");
+  }
+
+  function applyThemeColors(doc, payloadOrColors) {
+    if (!doc) return;
+    var rawColors = payloadOrColors && payloadOrColors.collections ? payloadOrColors.collections.themeColors : payloadOrColors;
+    var cssText = buildThemeColorCss(rawColors);
+    var styleId = "psb-custom-theme-colors";
+    var existing = doc.getElementById(styleId);
+    if (!cssText) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = doc.createElement("style");
+      existing.id = styleId;
+      existing.setAttribute("type", "text/css");
+      var targetHead = doc.head || doc.getElementsByTagName("head")[0] || doc.documentElement;
+      if (targetHead) targetHead.appendChild(existing);
+    }
+    existing.textContent = cssText;
+  }
+
   function applyOverrides(doc, payload) {
     if (!doc) return 0;
     var clean = sanitizePayload(payload);
+    applyThemeColors(doc, clean);
 
     // 1. Capture default collections before mutating DOM, then apply dynamic collections
     if (doc.querySelector(".blog-masonry")) captureDefaultArticles(doc);
@@ -1333,7 +1469,14 @@
     STORAGE_KEY: STORAGE_KEY,
     VALID_ARTICLE_CATEGORIES: VALID_ARTICLE_CATEGORIES,
     VALID_GALLERY_CATEGORIES: VALID_GALLERY_CATEGORIES,
+    DEFAULT_THEME_COLORS: DEFAULT_THEME_COLORS,
+    THEME_COLOR_KEYS: THEME_COLOR_KEYS,
     isSafeUrl: isSafeUrl,
+    normalizeHexColor: normalizeHexColor,
+    sanitizeThemeColors: sanitizeThemeColors,
+    hasThemeColorsData: hasThemeColorsData,
+    buildThemeColorCss: buildThemeColorCss,
+    applyThemeColors: applyThemeColors,
     sanitizeSafeHtml: sanitizeSafeHtml,
     sanitizeCollections: sanitizeCollections,
     hasCollectionsData: hasCollectionsData,

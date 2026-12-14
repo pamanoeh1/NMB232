@@ -105,7 +105,19 @@
     "Berita": "News",
     "Catatan": "Notes",
     "yang bisa dihubungi": "Get in touch",
-    "All": "All"
+    "All": "All",
+
+    // Standalone Post & Rapot Pages
+    "PENGISIAN NILAI RAPOT": "REPORT CARD GRADE ENTRY",
+    "Rapot": "Report Cards",
+    "Ulangan": "Exams",
+    "Hari Santri": "Santri Day",
+    "Ustadz & Ustadzah": "Teachers",
+    "Majelis": "Religious Assembly",
+    "Pelaksanaan ANBK di Pondok Pesantren Tahun 2024": "2024 Computer-Based National Assessment (ANBK) at the Pesantren",
+    "Hari Santri 2024: Menyambung Juang Merengkuh Masa Depan": "National Santri Day 2024: Continuing the Struggle to Embrace the Future",
+    "Ulangan Semester di Pondok Pesantren: Momen Evaluasi dan Refleksi": "Semester Exams at the Pesantren: A Moment of Evaluation and Reflection",
+    "Keutamaan Niat dan Etika dalam Bekerja: Catatan Pengajian KH. Muhammad Bakhiet Al-Banjari": "The Virtue of Intention and Ethics in Work: Study Notes of KH. Muhammad Bakhiet Al-Banjari"
   };
 
   var RICH_HTML_DICT = {

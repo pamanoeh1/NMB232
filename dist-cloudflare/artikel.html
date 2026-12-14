@@ -21,6 +21,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@100..900&display=swap" rel="stylesheet">
+    <script>try{if(localStorage.getItem("psbnmb_theme")==="light"){document.documentElement.classList.add("theme-light")}}catch(e){}</script>
   </head>
 
   <body>
@@ -53,6 +54,22 @@
 
           <header id="site_header" class="header mobile-menu-hide">
             <div class="header-content">
+              <div class="header-tools-bar">
+                <button type="button" id="theme-toggle-btn" class="theme-toggle-btn" aria-pressed="false" aria-label="Aktifkan mode terang" title="Aktifkan mode terang">
+                  <i class="fas fa-sun" aria-hidden="true"></i>
+                  <span class="theme-toggle-label">Mode Terang</span>
+                </button>
+                <div class="header-lng">
+                  <ul>
+                    <li>
+                      <a href="#" class="active">Id</a>
+                    </li>
+                    <li>
+                      <a href="#">En</a>
+                    </li>
+                  </ul>
+                </div>
+              </div>
               <div class="header-photo">
                 <img src="500P.png" alt="Pondok Pesantren Nurul Muhibbin Barabai">
               </div>
@@ -100,19 +117,6 @@
                 <li><a href="https://www.instagram.com/nurulmuhibbinputera_official/" target="_blank"><i class="fab fa-instagram"></i></a></li>
                 <li><a href="https://www.youtube.com/c/232NMTV" target="_blank"><i class="fab fa-youtube"></i></a></li>
                 <li><a href="https://www.facebook.com/232nmtv/" target="_blank"><i class="fab fa-facebook-f"></i></a></li>
-              </ul>
-            </div>
-
-            <div class="info-list">
-              <ul>
-                <li>
-                  <span class="value">+62 822 9999 0232</span>
-                </li>
-
-                <li>
-                  <span class="value">
-                    <a href="mailto:ppsnurulmuhibbin01@gmail.com">ppsnurulmuhibbin01@gmail.com</a></span>
-                </li>
               </ul>
             </div>
 
@@ -198,6 +202,8 @@
     <script src="js/jquery.magnific-popup.min.js"></script>
 
     <script src="js/validator.js"></script>
+    <script src="js/site-features.js"></script>
+    <script src="js/i18n-content.js"></script>
     <script src="js/main.js"></script>
     <script src="js/content-store.js"></script>
     <script src="js/admin-cms.js"></script>

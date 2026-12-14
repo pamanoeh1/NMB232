@@ -258,6 +258,7 @@ function sanitizeCollections($raw): array {
         'rapotHeading' => '',
         'rapotLinks' => [],
         'rapotPages' => new stdClass(),
+        'themeColors' => new stdClass(),
     ];
     if (!is_array($raw)) {
         return $col;
@@ -410,6 +411,28 @@ function sanitizeCollections($raw): array {
         }
         if (count($pages) > 0) {
             $col['rapotPages'] = $pages;
+        }
+    }
+
+    if (isset($raw['themeColors']) && is_array($raw['themeColors'])) {
+        $themeKeys = [
+            'accentColor', 'darkBgColor', 'darkCardColor', 'darkHeadingColor', 'darkTextColor', 'darkLinkColor',
+            'lightBgColor', 'lightCardColor', 'lightHeadingColor', 'lightTextColor', 'lightLinkColor',
+        ];
+        $cleanColors = [];
+        foreach ($themeKeys as $tk) {
+            $val = isset($raw['themeColors'][$tk]) && is_string($raw['themeColors'][$tk])
+                ? trim($raw['themeColors'][$tk])
+                : '';
+            if (preg_match('/^#([0-9a-fA-F]{3})$/', $val, $m3)) {
+                $h = strtolower($m3[1]);
+                $cleanColors[$tk] = '#' . $h[0] . $h[0] . $h[1] . $h[1] . $h[2] . $h[2];
+            } elseif (preg_match('/^#[0-9a-fA-F]{6}$/', $val)) {
+                $cleanColors[$tk] = strtolower($val);
+            }
+        }
+        if (count($cleanColors) > 0) {
+            $col['themeColors'] = $cleanColors;
         }
     }
 

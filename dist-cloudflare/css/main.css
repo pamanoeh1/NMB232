@@ -729,15 +729,77 @@
   }
 
   @media only screen and (max-width: 768px) {
+    .single-page-content {
+      padding: 0 0 36px;
+    }
+
+    .single-page-content > article.post > .post-thumbnail {
+      width: auto;
+      margin: 60px 60px 0;
+    }
+
+    .single-page-content > article.post > .post-thumbnail > img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
     .single-page-content > article.post > .post-content {
-      padding: 24px 26px 24px;
+      margin-top: -36px;
+      margin-left: 10%;
+      margin-right: 10%;
+      padding: 24px 22px 24px;
+    }
+
+    .single-page-content .portfolio-page-content {
+      padding-left: 20px;
+      padding-right: 20px;
     }
   }
 
   @media only screen and (max-width: 480px) {
-    .single-page-content > article.post > .post-content {
-      padding: 22px 20px 24px;
+    .single-page-content {
+      padding: 0 0 28px;
     }
+
+    .single-page-content > article.post > .post-thumbnail {
+      width: auto;
+      margin: 60px 60px 0;
+    }
+
+    .single-page-content > article.post > .post-thumbnail > img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+
+    .single-page-content > article.post > .post-content {
+      margin-top: 0;
+      margin-left: 10%;
+      margin-right: 10%;
+      padding: 20px 18px 22px;
+    }
+  }
+
+  /* Ensure readable dark ink on light-mode paragraphs and headings across all pages */
+  html.theme-light .single-page-content,
+  html.theme-light .single-page-content .post-content,
+  html.theme-light .single-page-content .post-content p,
+  html.theme-light .single-page-content .post-content li,
+  html.theme-light .single-page-content header.entry-header p,
+  html.theme-light .section-content p,
+  html.theme-light .Teks_Sejarah p,
+  html.theme-light .Teks_Sejarah li,
+  html.theme-light .ajax-page-content p,
+  html.theme-light .ajax-page-content li {
+    color: #292524;
+  }
+
+  html.theme-light .single-page-content h1,
+  html.theme-light .single-page-content h2,
+  html.theme-light .single-page-content h3,
+  html.theme-light .single-page-content .post-content .entry-title {
+    color: #1c1917;
   }
 
   /* Keep #site_header scroll-free on desktop and laptop viewports */

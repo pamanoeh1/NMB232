@@ -93,6 +93,20 @@ export interface RapotPageRecord {
   classes: RapotPageClass[];
 }
 
+export interface ThemeColorsConfig {
+  accentColor?: string;
+  darkBgColor?: string;
+  darkCardColor?: string;
+  darkHeadingColor?: string;
+  darkTextColor?: string;
+  darkLinkColor?: string;
+  lightBgColor?: string;
+  lightCardColor?: string;
+  lightHeadingColor?: string;
+  lightTextColor?: string;
+  lightLinkColor?: string;
+}
+
 export interface ContentCollections {
   articles: ArticleRecord[];
   gallery: GalleryRecord[];
@@ -102,6 +116,7 @@ export interface ContentCollections {
     puteri?: RapotPageRecord;
     putera?: RapotPageRecord;
   };
+  themeColors: ThemeColorsConfig;
 }
 
 export interface ContentPayload {
@@ -423,6 +438,45 @@ function sanitizeRapotPageRecord(raw: unknown): RapotPageRecord | null {
   };
 }
 
+const THEME_COLOR_KEYS: Array<keyof ThemeColorsConfig> = [
+  "accentColor",
+  "darkBgColor",
+  "darkCardColor",
+  "darkHeadingColor",
+  "darkTextColor",
+  "darkLinkColor",
+  "lightBgColor",
+  "lightCardColor",
+  "lightHeadingColor",
+  "lightTextColor",
+  "lightLinkColor",
+];
+
+function normalizeHexColor(val: unknown): string {
+  if (typeof val !== "string") return "";
+  const trimmed = val.trim();
+  const m3 = trimmed.match(/^#([0-9a-fA-F]{3})$/);
+  if (m3) {
+    const h = m3[1].toLowerCase();
+    return `#${h[0]}${h[0]}${h[1]}${h[1]}${h[2]}${h[2]}`;
+  }
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return trimmed.toLowerCase();
+  }
+  return "";
+}
+
+function sanitizeThemeColors(raw: unknown): ThemeColorsConfig {
+  const out: ThemeColorsConfig = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  const src = raw as Record<string, unknown>;
+  for (const key of THEME_COLOR_KEYS) {
+    const clean = normalizeHexColor(src[key]);
+    if (clean) out[key] = clean;
+  }
+  return out;
+}
+
 export function sanitizeCollections(raw: unknown): ContentCollections {
   const col: ContentCollections = {
     articles: [],
@@ -430,6 +484,7 @@ export function sanitizeCollections(raw: unknown): ContentCollections {
     rapotHeading: "",
     rapotLinks: [],
     rapotPages: {},
+    themeColors: {},
   };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return col;
   const src = raw as Record<string, unknown>;
@@ -550,6 +605,8 @@ export function sanitizeCollections(raw: unknown): ContentCollections {
     const putera = sanitizeRapotPageRecord(pages.putera);
     if (putera) col.rapotPages.putera = putera;
   }
+
+  col.themeColors = sanitizeThemeColors(src.themeColors);
 
   return col;
 }

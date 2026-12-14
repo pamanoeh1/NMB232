@@ -1167,3 +1167,162 @@ body.psb-inspect-mode #pengisian-rapot-block {
   }
 }
 
+/* Color & Theme Editor Workspace */
+.adm-color-presets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.adm-color-preset-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #1f2937;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.adm-color-preset-card:hover {
+  border-color: #00c0ef;
+  box-shadow: 0 2px 8px rgba(0, 192, 239, 0.12);
+}
+
+.adm-color-preset-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.adm-color-preset-swatches {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.adm-swatch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  display: inline-block;
+}
+
+.adm-color-group {
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #f9fafb;
+  padding: 12px;
+  margin-bottom: 14px;
+}
+
+.adm-color-group-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #1f2937;
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.adm-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.adm-color-control {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  padding: 8px 10px;
+}
+
+.adm-color-control label {
+  display: block;
+  position: static;
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 6px;
+  opacity: 1;
+}
+
+.adm-color-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#psb-admin-backdrop .adm-color-picker {
+  width: 36px;
+  height: 32px;
+  padding: 2px;
+  border: 1px solid #d2d6de;
+  border-radius: 3px;
+  background: #ffffff;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+#psb-admin-backdrop .adm-color-hex {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  text-transform: lowercase;
+}
+
+.adm-color-preview-box {
+  border-radius: 6px;
+  padding: 14px 16px;
+  border: 1px solid #d1d5db;
+  margin-bottom: 10px;
+}
+
+.adm-color-preview-box h5 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.adm-color-preview-box p {
+  margin: 0 0 8px;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.adm-contrast-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 3px;
+}
+
+.adm-contrast-badge.pass {
+  background: #d1fae5;
+  color: #065f46;
+}
+
+.adm-contrast-badge.warn {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+@media (max-width: 680px) {
+  .adm-color-presets,
+  .adm-color-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+

@@ -12,7 +12,7 @@
   var backendHasPassword = false;
   var localUnlocked = false;
 
-  var currentView = "articles"; // "articles" | "gallery" | "rapot" | "content" | "sync" | "security" | "cloudflare"
+  var currentView = "articles"; // "articles" | "gallery" | "rapot" | "colors" | "content" | "sync" | "security" | "cloudflare"
   var activeSection = "all";
   var filterType = "all";
   var searchQuery = "";
@@ -32,6 +32,7 @@
   var rapotSubTab = "links"; // "links" | "puteri" | "putera"
   var rapotLinksDraft = null;
   var rapotPageDrafts = { puteri: null, putera: null };
+  var colorsDraft = null;
 
   var sidebarCollapsed = false;
   var mobileSidebarOpen = false;
@@ -45,7 +46,7 @@
 
   var state = store.loadFromStorage(safeStorage());
   if (!state.collections) {
-    state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {} };
+    state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {} };
   }
 
   function safeStorage() {
@@ -383,13 +384,14 @@
 
   function ensureCollectionsState() {
     if (!state.collections || typeof state.collections !== "object") {
-      state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {} };
+      state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {} };
     }
     if (!Array.isArray(state.collections.articles)) state.collections.articles = [];
     if (!Array.isArray(state.collections.gallery)) state.collections.gallery = [];
     if (typeof state.collections.rapotHeading !== "string") state.collections.rapotHeading = "";
     if (!Array.isArray(state.collections.rapotLinks)) state.collections.rapotLinks = [];
     if (!state.collections.rapotPages || typeof state.collections.rapotPages !== "object") state.collections.rapotPages = {};
+    if (!state.collections.themeColors || typeof state.collections.themeColors !== "object") state.collections.themeColors = {};
   }
 
   function getTotalChangeCount() {
@@ -402,6 +404,9 @@
     if (c.rapotHeading) count += 1;
     if (c.rapotPages.puteri) count += 1;
     if (c.rapotPages.putera) count += 1;
+    if (store.hasThemeColorsData(c.themeColors)) {
+      count += Object.keys(store.sanitizeThemeColors(c.themeColors)).length;
+    }
     return count;
   }
 
@@ -448,6 +453,8 @@
   function closeDashboard() {
     var backdrop = document.getElementById("psb-admin-backdrop");
     if (backdrop) backdrop.classList.remove("open");
+    colorsDraft = null;
+    applyCurrentState();
   }
 
   function getSectionsFromCatalog(catalog) {
@@ -500,6 +507,9 @@
     var activeArticlesCount = store.getEffectiveArticles(document, state).filter(function (a) { return !a.deleted; }).length;
     var activeGalleryCount = store.getEffectiveGallery(document, state).filter(function (g) { return !g.deleted; }).length;
     var activeRapotCount = store.getEffectiveRapotLinks(document, state).links.filter(function (r) { return !r.deleted; }).length;
+    var activeColorsCount = store.hasThemeColorsData(state.collections && state.collections.themeColors)
+      ? Object.keys(store.sanitizeThemeColors(state.collections.themeColors)).length
+      : 0;
 
     var webItemsHtml =
       '<button type="button" class="adm-nav-item ' + (currentView === "articles" ? "active" : "") + '" data-nav-view="articles">' +
@@ -513,6 +523,10 @@
       '<button type="button" class="adm-nav-item ' + (currentView === "rapot" ? "active" : "") + '" data-nav-view="rapot">' +
       '  <span class="adm-nav-item-left"><i class="fas fa-file-signature"></i><span>Pengisian Rapot</span></span>' +
       '  <span class="adm-nav-count">' + activeRapotCount + '</span>' +
+      '</button>' +
+      '<button type="button" class="adm-nav-item ' + (currentView === "colors" ? "active" : "") + '" data-nav-view="colors">' +
+      '  <span class="adm-nav-item-left"><i class="fas fa-palette"></i><span>Warna & Tema</span></span>' +
+      '  <span class="adm-nav-count">' + (activeColorsCount || "Default") + '</span>' +
       '</button>' +
       '<button type="button" class="adm-nav-item ' + (currentView === "content" && activeSection === "all" ? "active" : "") + '" data-nav-view="content" data-nav-section="all">' +
       '  <span class="adm-nav-item-left"><i class="fas fa-layer-group"></i><span>Semua Konten</span></span>' +
@@ -611,6 +625,9 @@
     } else if (currentView === "rapot") {
       viewTitle = "Kelola Pengisian Rapot";
       crumbTail = "Pengisian Rapot";
+    } else if (currentView === "colors") {
+      viewTitle = "Pengaturan Warna & Tema";
+      crumbTail = "Warna & Tema";
     } else if (currentView === "sync") {
       viewTitle = "Sinkronisasi & Cadangan";
       crumbTail = "Sinkronisasi";
@@ -631,9 +648,14 @@
       '<div id="psb-adm-workspace"></div>';
 
     var ws = document.getElementById("psb-adm-workspace");
+    if (currentView !== "colors" && colorsDraft) {
+      colorsDraft = null;
+      applyCurrentState();
+    }
     if (currentView === "articles") renderArticlesWorkspace(ws);
     else if (currentView === "gallery") renderGalleryWorkspace(ws);
     else if (currentView === "rapot") renderRapotWorkspace(ws);
+    else if (currentView === "colors") renderColorsWorkspace(ws);
     else if (currentView === "content") renderContentWorkspace(ws, catalog);
     else if (currentView === "sync") renderSyncWorkspace(ws);
     else if (currentView === "security") renderSecurityWorkspace(ws);
@@ -2362,6 +2384,341 @@
         renderRapotWorkspace(ws);
       });
     }
+  }
+
+  function hexToRgb(hex) {
+    var clean = store.normalizeHexColor(hex);
+    if (!clean) return { r: 0, g: 0, b: 0 };
+    return {
+      r: parseInt(clean.slice(1, 3), 16),
+      g: parseInt(clean.slice(3, 5), 16),
+      b: parseInt(clean.slice(5, 7), 16),
+    };
+  }
+
+  function relativeLuminance(hex) {
+    var rgb = hexToRgb(hex);
+    var ch = [rgb.r, rgb.g, rgb.b].map(function (v) {
+      var s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
+
+  function computeContrastRatio(fgHex, bgHex) {
+    var l1 = relativeLuminance(fgHex);
+    var l2 = relativeLuminance(bgHex);
+    var lighter = Math.max(l1, l2);
+    var darker = Math.min(l1, l2);
+    return (lighter + 0.05) / (darker + 0.05);
+  }
+
+  function renderColorsWorkspace(ws) {
+    ensureCollectionsState();
+    var defaults = store.DEFAULT_THEME_COLORS || {
+      accentColor: "#009a4c",
+      darkBgColor: "#222222",
+      darkCardColor: "#252525",
+      darkHeadingColor: "#eeeeee",
+      darkTextColor: "#d5d5d5",
+      darkLinkColor: "#009a4c",
+      lightBgColor: "#faf9f5",
+      lightCardColor: "#ffffff",
+      lightHeadingColor: "#1c1917",
+      lightTextColor: "#292524",
+      lightLinkColor: "#007a3d",
+    };
+    if (!colorsDraft) {
+      colorsDraft = store.sanitizeThemeColors(state.collections.themeColors);
+    }
+
+    var presets = [
+      {
+        id: "default",
+        name: "Hijau Pesantren (Default)",
+        swatches: ["#009a4c", "#222222", "#faf9f5", "#292524"],
+        values: {},
+      },
+      {
+        id: "emerald-cream",
+        name: "Krem Klasik & Zamrud",
+        swatches: ["#047857", "#16201c", "#fbf8f1", "#1f2937"],
+        values: {
+          accentColor: "#047857",
+          lightBgColor: "#fbf8f1",
+          lightCardColor: "#ffffff",
+          lightHeadingColor: "#14532d",
+          lightTextColor: "#1f2937",
+          lightLinkColor: "#047857",
+          darkBgColor: "#16201c",
+          darkCardColor: "#1e2b25",
+          darkHeadingColor: "#ecfdf5",
+          darkTextColor: "#d1fae5",
+          darkLinkColor: "#34d399",
+        },
+      },
+      {
+        id: "sapphire",
+        name: "Biru Safir Elegan",
+        swatches: ["#0284c7", "#161b26", "#f4f7fb", "#1e293b"],
+        values: {
+          accentColor: "#0284c7",
+          lightBgColor: "#f4f7fb",
+          lightCardColor: "#ffffff",
+          lightHeadingColor: "#0f172a",
+          lightTextColor: "#1e293b",
+          lightLinkColor: "#0369a1",
+          darkBgColor: "#161b26",
+          darkCardColor: "#1f2636",
+          darkHeadingColor: "#f8fafc",
+          darkTextColor: "#cbd5e1",
+          darkLinkColor: "#38bdf8",
+        },
+      },
+      {
+        id: "amber-gold",
+        name: "Emas Hangat Nusantara",
+        swatches: ["#b45309", "#1f1a17", "#fcfaf5", "#292524"],
+        values: {
+          accentColor: "#b45309",
+          lightBgColor: "#fcfaf5",
+          lightCardColor: "#ffffff",
+          lightHeadingColor: "#451a03",
+          lightTextColor: "#292524",
+          lightLinkColor: "#b45309",
+          darkBgColor: "#1f1a17",
+          darkCardColor: "#29231f",
+          darkHeadingColor: "#fef3c7",
+          darkTextColor: "#e7e5e4",
+          darkLinkColor: "#f59e0b",
+        },
+      },
+    ];
+
+    var fieldGroups = [
+      {
+        title: "Warna Utama / Aksen",
+        icon: "fas fa-fill-drip",
+        fields: [
+          { key: "accentColor", label: "Aksen Hijau / Tombol & Ikon" },
+        ],
+      },
+      {
+        title: "Warna Mode Terang (Light Mode)",
+        icon: "fas fa-sun",
+        fields: [
+          { key: "lightBgColor", label: "Latar Halaman (Light)" },
+          { key: "lightCardColor", label: "Latar Kartu / Artikel (Light)" },
+          { key: "lightHeadingColor", label: "Judul & Heading (Light)" },
+          { key: "lightTextColor", label: "Teks Paragraf & Isi <p> (Light)" },
+          { key: "lightLinkColor", label: "Teks Tautan / Link (Light)" },
+        ],
+      },
+      {
+        title: "Warna Mode Gelap (Dark Mode)",
+        icon: "fas fa-moon",
+        fields: [
+          { key: "darkBgColor", label: "Latar Halaman (Dark)" },
+          { key: "darkCardColor", label: "Latar Kartu / Artikel (Dark)" },
+          { key: "darkHeadingColor", label: "Judul & Heading (Dark)" },
+          { key: "darkTextColor", label: "Teks Paragraf & Isi <p> (Dark)" },
+          { key: "darkLinkColor", label: "Teks Tautan / Link (Dark)" },
+        ],
+      },
+    ];
+
+    function getEffectiveVal(key) {
+      return colorsDraft[key] || defaults[key] || "#009a4c";
+    }
+
+    var presetCardsHtml = presets.map(function (p) {
+      var dots = p.swatches.map(function (sw) {
+        return '<span class="adm-swatch-dot" style="background:' + escapeAttr(sw) + ';"></span>';
+      }).join("");
+      return (
+        '<button type="button" class="adm-color-preset-card" data-color-preset="' + escapeAttr(p.id) + '">' +
+        '  <span class="adm-color-preset-name">' + escapeHtml(p.name) + '</span>' +
+        '  <span class="adm-color-preset-swatches">' + dots + '</span>' +
+        '</button>'
+      );
+    }).join("");
+
+    var groupsHtml = fieldGroups.map(function (grp) {
+      var controls = grp.fields.map(function (f) {
+        var val = getEffectiveVal(f.key);
+        return (
+          '<div class="adm-color-control">' +
+          '  <label for="adm-col-pick-' + escapeAttr(f.key) + '">' + escapeHtml(f.label) + '</label>' +
+          '  <div class="adm-color-inputs">' +
+          '    <input type="color" class="adm-color-picker" id="adm-col-pick-' + escapeAttr(f.key) + '" data-col-key="' + escapeAttr(f.key) + '" value="' + escapeAttr(val) + '" />' +
+          '    <input type="text" class="adm-input adm-color-hex" id="adm-col-hex-' + escapeAttr(f.key) + '" data-col-hex="' + escapeAttr(f.key) + '" value="' + escapeAttr(val) + '" maxlength="7" placeholder="' + escapeAttr(defaults[f.key]) + '" />' +
+          '    <button type="button" class="adm-btn sm" data-col-reset-one="' + escapeAttr(f.key) + '" title="Reset warna ini ke default"><i class="fas fa-undo"></i></button>' +
+          '  </div>' +
+          '</div>'
+        );
+      }).join("");
+      return (
+        '<div class="adm-color-group">' +
+        '  <h5 class="adm-color-group-title"><i class="' + escapeAttr(grp.icon) + '"></i><span>' + escapeHtml(grp.title) + '</span></h5>' +
+        '  <div class="adm-color-grid">' + controls + '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    ws.innerHTML =
+      '<div class="adm-workspace-grid">' +
+      '  <div class="adm-card accent-green">' +
+      '    <div class="adm-card-head">' +
+      '      <h4 class="adm-card-title">Sesuaikan Warna Website (Terang & Gelap)</h4>' +
+      '    </div>' +
+      '    <div class="adm-card-body">' +
+      '      <div class="adm-field">' +
+      '        <label>Palet Warna Cepat (Preset)</label>' +
+      '        <div class="adm-color-presets">' + presetCardsHtml + '</div>' +
+      '      </div>' +
+      groupsHtml +
+      '    </div>' +
+      '    <div class="adm-card-footer">' +
+      '      <button type="button" class="adm-btn red" id="adm-col-reset-all"><i class="fas fa-undo"></i> Kembalikan Warna Default</button>' +
+      '      <button type="button" class="adm-btn cyan" id="adm-col-save"><i class="fas fa-save"></i> Simpan Pengaturan Warna</button>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="adm-side-stack">' +
+      '    <div class="adm-card">' +
+      '      <div class="adm-card-head"><h4 class="adm-card-title">Pratinjau Kontras & Teks &lt;p&gt;</h4></div>' +
+      '      <div class="adm-card-body">' +
+      '        <div id="adm-col-preview-light" class="adm-color-preview-box"></div>' +
+      '        <div id="adm-col-preview-dark" class="adm-color-preview-box"></div>' +
+      '        <button type="button" class="adm-btn sm cyan" id="adm-col-toggle-site-theme" style="width:100%;margin-top:4px;"><i class="fas fa-adjust"></i> Beralih Mode Terang / Gelap di Halaman</button>' +
+      '        <div class="adm-hint-muted" style="margin-top:8px;">Perubahan warna otomatis berlaku ke seluruh halaman profil, sejarah, artikel, galeri, dan halaman rapot.</div>' +
+      '      </div>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>';
+
+    function refreshLiveColorPreview() {
+      store.applyThemeColors(document, colorsDraft);
+
+      var lightCard = getEffectiveVal("lightCardColor");
+      var lightHead = getEffectiveVal("lightHeadingColor");
+      var lightText = getEffectiveVal("lightTextColor");
+      var lightLink = getEffectiveVal("lightLinkColor");
+      var accent = getEffectiveVal("accentColor");
+      var lightRatio = computeContrastRatio(lightText, lightCard);
+
+      var darkCard = getEffectiveVal("darkCardColor");
+      var darkHead = getEffectiveVal("darkHeadingColor");
+      var darkText = getEffectiveVal("darkTextColor");
+      var darkLink = getEffectiveVal("darkLinkColor");
+      var darkRatio = computeContrastRatio(darkText, darkCard);
+
+      var pvLight = document.getElementById("adm-col-preview-light");
+      if (pvLight) {
+        pvLight.style.backgroundColor = lightCard;
+        pvLight.innerHTML =
+          '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:' + escapeAttr(accent) + ';margin-bottom:4px;">Mode Terang</div>' +
+          '<h5 style="color:' + escapeAttr(lightHead) + ';">PENGISIAN NILAI RAPOT</h5>' +
+          '<p style="color:' + escapeAttr(lightText) + ';">Contoh paragraf &lt;p&gt; Nurul Muhibbin Barabai di mode terang. <a href="#" onclick="return false;" style="color:' + escapeAttr(lightLink) + ';text-decoration:underline;display:inline;">Tautan Contoh</a></p>' +
+          '<span class="adm-contrast-badge ' + (lightRatio >= 4.5 ? "pass" : "warn") + '">Kontras Teks: ' + lightRatio.toFixed(1) + ':1 (' + (lightRatio >= 4.5 ? "Jelas / AA" : "Terlalu Rendah") + ')</span>';
+      }
+
+      var pvDark = document.getElementById("adm-col-preview-dark");
+      if (pvDark) {
+        pvDark.style.backgroundColor = darkCard;
+        pvDark.style.borderColor = "#374151";
+        pvDark.innerHTML =
+          '<div style="font-size:11px;font-weight:700;text-transform:uppercase;color:' + escapeAttr(accent) + ';margin-bottom:4px;">Mode Gelap</div>' +
+          '<h5 style="color:' + escapeAttr(darkHead) + ';">PENGISIAN NILAI RAPOT</h5>' +
+          '<p style="color:' + escapeAttr(darkText) + ';">Contoh paragraf &lt;p&gt; Nurul Muhibbin Barabai di mode gelap. <a href="#" onclick="return false;" style="color:' + escapeAttr(darkLink) + ';text-decoration:underline;display:inline;">Tautan Contoh</a></p>' +
+          '<span class="adm-contrast-badge ' + (darkRatio >= 4.5 ? "pass" : "warn") + '">Kontras Teks: ' + darkRatio.toFixed(1) + ':1 (' + (darkRatio >= 4.5 ? "Jelas / AA" : "Terlalu Rendah") + ')</span>';
+      }
+    }
+
+    refreshLiveColorPreview();
+
+    var pickers = ws.querySelectorAll("[data-col-key]");
+    for (var pi = 0; pi < pickers.length; pi++) {
+      pickers[pi].addEventListener("input", function () {
+        var key = this.getAttribute("data-col-key");
+        var clean = store.normalizeHexColor(this.value);
+        if (!clean) return;
+        colorsDraft[key] = clean;
+        var hexEl = document.getElementById("adm-col-hex-" + key);
+        if (hexEl) hexEl.value = clean;
+        refreshLiveColorPreview();
+      });
+    }
+
+    var hexInputs = ws.querySelectorAll("[data-col-hex]");
+    for (var hi = 0; hi < hexInputs.length; hi++) {
+      hexInputs[hi].addEventListener("input", function () {
+        var key = this.getAttribute("data-col-hex");
+        var clean = store.normalizeHexColor(this.value);
+        if (!clean) return;
+        colorsDraft[key] = clean;
+        var pickEl = document.getElementById("adm-col-pick-" + key);
+        if (pickEl) pickEl.value = clean;
+        refreshLiveColorPreview();
+      });
+    }
+
+    var oneResets = ws.querySelectorAll("[data-col-reset-one]");
+    for (var ri = 0; ri < oneResets.length; ri++) {
+      oneResets[ri].addEventListener("click", function () {
+        var key = this.getAttribute("data-col-reset-one");
+        delete colorsDraft[key];
+        var defVal = defaults[key] || "#009a4c";
+        var pickEl = document.getElementById("adm-col-pick-" + key);
+        var hexEl = document.getElementById("adm-col-hex-" + key);
+        if (pickEl) pickEl.value = defVal;
+        if (hexEl) hexEl.value = defVal;
+        refreshLiveColorPreview();
+      });
+    }
+
+    var presetBtns = ws.querySelectorAll("[data-color-preset]");
+    for (var pbi = 0; pbi < presetBtns.length; pbi++) {
+      presetBtns[pbi].addEventListener("click", function () {
+        var pid = this.getAttribute("data-color-preset");
+        var chosen = presets.find(function (x) { return x.id === pid; });
+        if (!chosen) return;
+        colorsDraft = store.sanitizeThemeColors(chosen.values);
+        renderColorsWorkspace(ws);
+      });
+    }
+
+    var siteThemeBtn = document.getElementById("adm-col-toggle-site-theme");
+    if (siteThemeBtn) {
+      siteThemeBtn.addEventListener("click", function () {
+        var pageToggle = document.getElementById("theme-toggle-btn");
+        if (pageToggle) {
+          pageToggle.click();
+        } else {
+          document.documentElement.classList.toggle("theme-light");
+        }
+      });
+    }
+
+    document.getElementById("adm-col-reset-all").addEventListener("click", async function () {
+      colorsDraft = {};
+      state.collections.themeColors = {};
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Semua warna dikembalikan ke warna standar pesantren.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderColorsWorkspace(ws);
+    });
+
+    document.getElementById("adm-col-save").addEventListener("click", async function () {
+      var sanitized = store.sanitizeThemeColors(colorsDraft);
+      state.collections.themeColors = sanitized;
+      colorsDraft = store.sanitizeThemeColors(sanitized);
+      persistLocal(true);
+      if (backendAvailable && adminToken) await syncToServer();
+      else showMessage("Pengaturan warna & tema disimpan di LocalStorage.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderColorsWorkspace(ws);
+    });
   }
 
   function renderSyncWorkspace(ws) {

@@ -7,6 +7,10 @@ const store = require("./content-store.js") as {
   STORAGE_KEY: string;
   isSafeUrl: (url: string) => boolean;
   sanitizeSafeHtml: (html: string) => string;
+  normalizeHexColor: (val: string) => string;
+  sanitizeThemeColors: (raw: unknown) => Record<string, string>;
+  hasThemeColorsData: (colors: unknown) => boolean;
+  buildThemeColorCss: (colors: unknown) => string;
   sanitizePayload: (raw: unknown) => {
     version: number;
     updatedAt: string;
@@ -18,6 +22,7 @@ const store = require("./content-store.js") as {
       rapotHeading: string;
       rapotLinks: Array<{ id: string; unitName: string; linkText: string; href: string }>;
       rapotPages: { puteri?: { unitLabel: string; classes: Array<{ name: string; links: Array<{ label: string; href: string }> }> } };
+      themeColors: Record<string, string>;
     };
   };
   mergeOverrides: (local: unknown, remote: unknown) => {
@@ -207,5 +212,35 @@ describe("PsbContentStore", () => {
     assert.equal(store.extractBackgroundUrl('url("img/main_photo_1.jpg")'), "img/main_photo_1.jpg");
     assert.equal(store.extractBackgroundUrl("url(img/main_bg_3.jpg)"), "img/main_bg_3.jpg");
     assert.equal(store.formatBackgroundUrl("uploads/a.png"), 'url("uploads/a.png")');
+  });
+
+  it("sanitizes hex themeColors, rejects CSS injection, and generates safe scoped CSS", () => {
+    assert.equal(store.normalizeHexColor("#ABC"), "#aabbcc");
+    assert.equal(store.normalizeHexColor("#1B5E20"), "#1b5e20");
+    assert.equal(store.normalizeHexColor("red; } body { display:none"), "");
+    assert.equal(store.normalizeHexColor("javascript:alert(1)"), "");
+
+    const clean = store.sanitizeThemeColors({
+      accentColor: "#0A7E4B",
+      lightTextColor: "#1F2937",
+      darkTextColor: "#F3F4F6; } #psb-admin-backdrop { display:none }",
+      unknownKey: "#ffffff",
+    });
+    assert.deepEqual(clean, {
+      accentColor: "#0a7e4b",
+      lightTextColor: "#1f2937",
+    });
+    assert.equal(store.hasThemeColorsData(clean), true);
+    assert.equal(store.hasThemeColorsData({}), false);
+
+    const css = store.buildThemeColorCss(clean);
+    assert.ok(css.includes("#0a7e4b"));
+    assert.ok(css.includes("html.theme-light .single-page-content .post-content p"));
+    assert.ok(!css.includes("#psb-admin-backdrop"));
+
+    const payload = store.sanitizePayload({
+      collections: { themeColors: { lightTextColor: "#112233", accentColor: "bad" } },
+    });
+    assert.deepEqual(payload.collections.themeColors, { lightTextColor: "#112233" });
   });
 });
