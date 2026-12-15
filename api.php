@@ -281,6 +281,157 @@ function sanitizeRapotPageRecord($raw): ?array {
     ];
 }
 
+function normalizeHtmlFileName(string $raw): string {
+    $trimmed = trim($raw);
+    if ($trimmed === '') {
+        return '';
+    }
+    if (strpos($trimmed, '/') !== false || strpos($trimmed, '\\') !== false || strpos($trimmed, '..') !== false) {
+        return '';
+    }
+    if (preg_match('/[?#:\s]/', $trimmed)) {
+        return '';
+    }
+    if (!preg_match('/^([a-zA-Z0-9_-]{1,80})(?:\.html)?$/i', $trimmed, $m)) {
+        return '';
+    }
+    $base = $m[1];
+    if ($base === '' || strlen($base) > 80) {
+        return '';
+    }
+    return $base . '.html';
+}
+
+function sanitizeHtmlPageRecord($raw): ?array {
+    if (!is_array($raw)) {
+        return null;
+    }
+    $id = isset($raw['id']) && is_string($raw['id']) ? trim($raw['id']) : '';
+    if (!preg_match('/^[a-zA-Z0-9_-]{1,60}$/', $id)) {
+        return null;
+    }
+    $sourceFile = normalizeHtmlFileName(isset($raw['sourceFile']) && is_string($raw['sourceFile']) ? $raw['sourceFile'] : '');
+    $fileName = normalizeHtmlFileName(isset($raw['fileName']) && is_string($raw['fileName']) ? $raw['fileName'] : $sourceFile);
+    if ($fileName === '') {
+        return null;
+    }
+    if (strtolower($sourceFile) === 'index.html') {
+        $fileName = 'index.html';
+    }
+    $favicon = isset($raw['favicon']) && is_string($raw['favicon']) ? trim($raw['favicon']) : '';
+    if ($favicon !== '' && !isSafeUrl($favicon)) {
+        $favicon = '';
+    }
+    $ogImage = isset($raw['ogImage']) && is_string($raw['ogImage']) ? trim($raw['ogImage']) : '';
+    if ($ogImage !== '' && !isSafeUrl($ogImage)) {
+        $ogImage = '';
+    }
+    $rawLang = isset($raw['htmlLang']) && is_string($raw['htmlLang']) ? trim($raw['htmlLang']) : '';
+    $htmlLang = preg_match('/^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/', $rawLang) ? $rawLang : 'en';
+    $validGroups = ['utama', 'rapot', 'artikel', 'galeri', 'kustom'];
+    $groupRaw = isset($raw['group']) && is_string($raw['group']) ? $raw['group'] : '';
+    $group = in_array($groupRaw, $validGroups, true) ? $groupRaw : ($sourceFile !== '' ? 'utama' : 'kustom');
+
+    return [
+        'id' => $id,
+        'sourceFile' => $sourceFile,
+        'fileName' => $fileName,
+        'group' => $group,
+        'deleted' => !empty($raw['deleted']),
+        'label' => isset($raw['label']) && is_string($raw['label']) ? substr(trim($raw['label']), 0, 120) : $fileName,
+        'title' => isset($raw['title']) && is_string($raw['title']) ? substr(trim($raw['title']), 0, 180) : '',
+        'description' => isset($raw['description']) && is_string($raw['description']) ? substr(trim($raw['description']), 0, 400) : '',
+        'keywords' => isset($raw['keywords']) && is_string($raw['keywords']) ? substr(trim($raw['keywords']), 0, 300) : '',
+        'author' => isset($raw['author']) && is_string($raw['author']) ? substr(trim($raw['author']), 0, 150) : '',
+        'favicon' => substr($favicon, 0, 1000),
+        'htmlLang' => $htmlLang,
+        'ogTitle' => isset($raw['ogTitle']) && is_string($raw['ogTitle']) ? substr(trim($raw['ogTitle']), 0, 180) : '',
+        'ogDescription' => isset($raw['ogDescription']) && is_string($raw['ogDescription']) ? substr(trim($raw['ogDescription']), 0, 400) : '',
+        'ogImage' => substr($ogImage, 0, 1000),
+        'customHeading' => isset($raw['customHeading']) && is_string($raw['customHeading']) ? substr(trim($raw['customHeading']), 0, 200) : '',
+        'customBodyHtml' => isset($raw['customBodyHtml']) && is_string($raw['customBodyHtml']) ? sanitizeSafeHtml($raw['customBodyHtml']) : '',
+    ];
+}
+
+function rewriteHtmlDocumentMetadataPhp(string $html, array $page): string {
+    $safeLang = preg_match('/^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/', (string)($page['htmlLang'] ?? '')) ? $page['htmlLang'] : 'en';
+    $escLang = htmlspecialchars($safeLang, ENT_QUOTES, 'UTF-8');
+    $html = preg_replace_callback('/<html([^>]*)>/i', function ($m) use ($escLang) {
+        $attrs = $m[1];
+        if (preg_match('/\blang\s*=/i', $attrs)) {
+            $attrs = preg_replace('/\blang\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', 'lang="' . $escLang . '"', $attrs) ?? $attrs;
+            return '<html' . $attrs . '>';
+        }
+        return '<html lang="' . $escLang . '"' . $attrs . '>';
+    }, $html) ?? $html;
+
+    $docTitle = (string)($page['title'] ?: $page['label']);
+    if ($docTitle !== '') {
+        $escTitle = htmlspecialchars($docTitle, ENT_QUOTES, 'UTF-8');
+        if (preg_match('/<title>[\s\S]*?<\/title>/i', $html)) {
+            $html = preg_replace('/<title>[\s\S]*?<\/title>/i', '<title>' . $escTitle . '</title>', $html) ?? $html;
+        } else {
+            $html = preg_replace('/<\/head>/i', '  <title>' . $escTitle . "</title>\n</head>", $html) ?? $html;
+        }
+    }
+
+    $upsertMeta = function (string $attrName, string $attrVal, string $contentVal) use (&$html): void {
+        if ($contentVal === '') {
+            return;
+        }
+        $tag = '<meta ' . $attrName . '="' . $attrVal . '" content="' . htmlspecialchars($contentVal, ENT_QUOTES, 'UTF-8') . '" />';
+        $re = '/<meta\s+[^>]*' . preg_quote($attrName, '/') . '=["\']' . preg_quote($attrVal, '/') . '["\'][^>]*>/i';
+        if (preg_match($re, $html)) {
+            $html = preg_replace($re, $tag, $html) ?? $html;
+        } else {
+            $html = preg_replace('/<\/head>/i', '    ' . $tag . "\n  </head>", $html) ?? $html;
+        }
+    };
+
+    $upsertMeta('name', 'description', (string)($page['description'] ?? ''));
+    $upsertMeta('name', 'keywords', (string)($page['keywords'] ?? ''));
+    $upsertMeta('name', 'author', (string)($page['author'] ?? ''));
+    $upsertMeta('property', 'og:title', (string)($page['ogTitle'] ?? ''));
+    $upsertMeta('property', 'og:description', (string)($page['ogDescription'] ?? ''));
+    $ogImage = (string)($page['ogImage'] ?? '');
+    if ($ogImage !== '' && isSafeUrl($ogImage)) {
+        $upsertMeta('property', 'og:image', $ogImage);
+    }
+    $favicon = (string)($page['favicon'] ?? '');
+    if ($favicon !== '' && isSafeUrl($favicon)) {
+        $html = preg_replace(
+            '/<link\s+rel=["\'](?:shortcut\s+)?icon["\'][^>]*>/i',
+            '<link rel="shortcut icon" href="' . htmlspecialchars($favicon, ENT_QUOTES, 'UTF-8') . '">',
+            $html
+        ) ?? $html;
+    }
+
+    $isCustom = ($page['group'] ?? '') === 'kustom' || strpos((string)($page['id'] ?? ''), 'page-custom-') === 0 || ($page['sourceFile'] ?? '') === '';
+    if ($isCustom) {
+        $heading = (string)($page['customHeading'] ?? '');
+        if ($heading !== '') {
+            $escHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
+            $html = preg_replace(
+                '/(<h2[^>]*class=["\'][^"\']*entry-title[^"\']*["\'][^>]*>)[\s\S]*?(<\/h2>)/i',
+                '$1' . $escHeading . '$2',
+                $html
+            ) ?? $html;
+        }
+        $body = (string)($page['customBodyHtml'] ?? '');
+        if ($body !== '') {
+            $safeBody = sanitizeSafeHtml($body);
+            $html = preg_replace_callback(
+                '/(<div[^>]*class=["\'][^"\']*Teks_Sejarah[^"\']*["\'][^>]*>)[\s\S]*?(<\/div>)/i',
+                function ($m) use ($safeBody) {
+                    return $m[1] . "\n" . $safeBody . "\n" . $m[2];
+                },
+                $html
+            ) ?? $html;
+        }
+    }
+    return $html;
+}
+
 function sanitizeCollections($raw): array {
     $validArticleCats = ['category_ui' => 'Berita', 'category_design' => 'Kegiatan', 'category_ecommerce' => 'Catatan'];
     $validGalleryCats = [
@@ -299,6 +450,7 @@ function sanitizeCollections($raw): array {
         'rapotLinks' => [],
         'rapotPages' => new stdClass(),
         'themeColors' => new stdClass(),
+        'htmlPages' => [],
     ];
     if (!is_array($raw)) {
         return $col;
@@ -473,6 +625,29 @@ function sanitizeCollections($raw): array {
         }
         if (count($cleanColors) > 0) {
             $col['themeColors'] = $cleanColors;
+        }
+    }
+
+    if (isset($raw['htmlPages']) && is_array($raw['htmlPages'])) {
+        $seenIds = [];
+        $seenFiles = [];
+        foreach ($raw['htmlPages'] as $entry) {
+            if (count($col['htmlPages']) >= 120) {
+                break;
+            }
+            $pg = sanitizeHtmlPageRecord($entry);
+            if ($pg === null || isset($seenIds[$pg['id']])) {
+                continue;
+            }
+            $fnLower = strtolower($pg['fileName']);
+            if (!$pg['deleted'] && isset($seenFiles[$fnLower])) {
+                continue;
+            }
+            $seenIds[$pg['id']] = true;
+            if (!$pg['deleted']) {
+                $seenFiles[$fnLower] = true;
+            }
+            $col['htmlPages'][] = $pg;
         }
     }
 
@@ -691,6 +866,84 @@ if ($method === 'POST' && $action === 'upload') {
         jsonResponse(['ok' => false, 'error' => 'Gagal memindahkan file ke folder uploads.'], 500);
     }
     jsonResponse(['ok' => true, 'url' => 'uploads/' . $filename]);
+}
+
+if ($method === 'GET' && $action === 'render_page') {
+    $requestedFile = normalizeHtmlFileName((string)($_GET['file'] ?? ''));
+    if ($requestedFile === '') {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Not Found';
+        exit;
+    }
+
+    $pages = [];
+    if (file_exists($contentFile)) {
+        $raw = @file_get_contents($contentFile);
+        $parsed = $raw ? json_decode($raw, true) : null;
+        if (is_array($parsed)) {
+            $clean = sanitizeOverrides($parsed);
+            $pages = $clean['collections']['htmlPages'] ?? [];
+        }
+    }
+
+    $matchedPage = null;
+    foreach ($pages as $pg) {
+        if (empty($pg['deleted']) && strtolower((string)$pg['fileName']) === strtolower($requestedFile)) {
+            $matchedPage = $pg;
+            break;
+        }
+    }
+
+    if ($matchedPage === null) {
+        foreach ($pages as $pg) {
+            $src = strtolower((string)($pg['sourceFile'] ?? ''));
+            $fn = (string)($pg['fileName'] ?? '');
+            if (empty($pg['deleted']) && $src === strtolower($requestedFile) && strtolower($fn) !== $src && $src !== 'index.html') {
+                if (ob_get_length()) {
+                    ob_clean();
+                }
+                header('Location: /' . $fn, true, 302);
+                exit;
+            }
+        }
+    }
+
+    $templateFile = normalizeHtmlFileName($matchedPage !== null && !empty($matchedPage['sourceFile']) ? (string)$matchedPage['sourceFile'] : $requestedFile);
+    if ($templateFile === '') {
+        $templateFile = 'artikel.html';
+    }
+    $resolvedRoot = realpath($rootDir);
+    $resolvedFile = realpath($rootDir . DIRECTORY_SEPARATOR . $templateFile);
+    if (
+        $resolvedRoot === false ||
+        $resolvedFile === false ||
+        strpos($resolvedFile, $resolvedRoot . DIRECTORY_SEPARATOR) !== 0 ||
+        !is_file($resolvedFile)
+    ) {
+        if (ob_get_length()) {
+            ob_clean();
+        }
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo 'Not Found';
+        exit;
+    }
+
+    $html = (string)@file_get_contents($resolvedFile);
+    if ($matchedPage !== null) {
+        $html = rewriteHtmlDocumentMetadataPhp($html, $matchedPage);
+    }
+    if (ob_get_length()) {
+        ob_clean();
+    }
+    header('Content-Type: text/html; charset=utf-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate');
+    echo $html;
+    exit;
 }
 
 jsonResponse(['ok' => false, 'error' => 'Aksi API tidak dikenal.'], 404);

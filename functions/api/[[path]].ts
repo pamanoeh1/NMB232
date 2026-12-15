@@ -107,6 +107,26 @@ export interface ThemeColorsConfig {
   lightLinkColor?: string;
 }
 
+export interface HtmlPageRecord {
+  id: string;
+  sourceFile: string;
+  fileName: string;
+  group: string;
+  deleted: boolean;
+  label: string;
+  title: string;
+  description: string;
+  keywords: string;
+  author: string;
+  favicon: string;
+  htmlLang: string;
+  ogTitle: string;
+  ogDescription: string;
+  ogImage: string;
+  customHeading: string;
+  customBodyHtml: string;
+}
+
 export interface ContentCollections {
   articles: ArticleRecord[];
   gallery: GalleryRecord[];
@@ -117,6 +137,7 @@ export interface ContentCollections {
     putera?: RapotPageRecord;
   };
   themeColors: ThemeColorsConfig;
+  htmlPages: HtmlPageRecord[];
 }
 
 export interface ContentPayload {
@@ -493,6 +514,132 @@ function sanitizeThemeColors(raw: unknown): ThemeColorsConfig {
   return out;
 }
 
+const VALID_PAGE_GROUPS = new Set(["utama", "rapot", "artikel", "galeri", "kustom"]);
+
+export function normalizeHtmlFileName(raw: unknown): string {
+  if (typeof raw !== "string") return "";
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.includes("/") || trimmed.includes("\\") || trimmed.includes("..")) return "";
+  if (/[?#:\s]/.test(trimmed)) return "";
+  if (!/^[a-zA-Z0-9_-]{1,80}(\.html)?$/i.test(trimmed)) return "";
+  const base = trimmed.replace(/\.html$/i, "");
+  if (!base || base.length > 80) return "";
+  return `${base}.html`;
+}
+
+function sanitizeHtmlPageRecord(raw: unknown): HtmlPageRecord | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const entry = raw as Record<string, unknown>;
+  const id = typeof entry.id === "string" ? entry.id.trim() : "";
+  if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id)) return null;
+  const sourceFile = normalizeHtmlFileName(entry.sourceFile || "");
+  let fileName = normalizeHtmlFileName(entry.fileName || sourceFile);
+  if (!fileName) return null;
+  if (sourceFile === "index.html") {
+    fileName = "index.html";
+  }
+  let favicon = typeof entry.favicon === "string" ? entry.favicon.trim() : "";
+  if (favicon && !isSafeUrl(favicon)) favicon = "";
+  let ogImage = typeof entry.ogImage === "string" ? entry.ogImage.trim() : "";
+  if (ogImage && !isSafeUrl(ogImage)) ogImage = "";
+  const rawLang = typeof entry.htmlLang === "string" ? entry.htmlLang.trim() : "";
+  const htmlLang = /^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/.test(rawLang) ? rawLang : "en";
+  const groupRaw = typeof entry.group === "string" ? entry.group : "";
+  const group = VALID_PAGE_GROUPS.has(groupRaw) ? groupRaw : sourceFile ? "utama" : "kustom";
+
+  return {
+    id,
+    sourceFile,
+    fileName,
+    group,
+    deleted: Boolean(entry.deleted),
+    label: typeof entry.label === "string" ? entry.label.trim().slice(0, 120) : fileName,
+    title: typeof entry.title === "string" ? entry.title.trim().slice(0, 180) : "",
+    description: typeof entry.description === "string" ? entry.description.trim().slice(0, 400) : "",
+    keywords: typeof entry.keywords === "string" ? entry.keywords.trim().slice(0, 300) : "",
+    author: typeof entry.author === "string" ? entry.author.trim().slice(0, 150) : "",
+    favicon: favicon.slice(0, 1000),
+    htmlLang,
+    ogTitle: typeof entry.ogTitle === "string" ? entry.ogTitle.trim().slice(0, 180) : "",
+    ogDescription: typeof entry.ogDescription === "string" ? entry.ogDescription.trim().slice(0, 400) : "",
+    ogImage: ogImage.slice(0, 1000),
+    customHeading: typeof entry.customHeading === "string" ? entry.customHeading.trim().slice(0, 200) : "",
+    customBodyHtml: typeof entry.customBodyHtml === "string" ? sanitizeSafeHtml(entry.customBodyHtml) : "",
+  };
+}
+
+export function rewriteHtmlDocumentMetadata(html: string, page: HtmlPageRecord | null | undefined): string {
+  if (!html || !page) return html;
+  let out = html;
+  const safeLang = /^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/.test(page.htmlLang || "") ? page.htmlLang : "en";
+  out = out.replace(/<html([^>]*)>/i, (_full, attrs: string) => {
+    if (/\blang\s*=/i.test(attrs)) {
+      return "<html" + attrs.replace(/\blang\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, `lang="${escapeAttr(safeLang)}"`) + ">";
+    }
+    return `<html lang="${escapeAttr(safeLang)}"${attrs}>`;
+  });
+
+  const docTitle = page.title || page.label;
+  if (docTitle) {
+    if (/<title>[\s\S]*?<\/title>/i.test(out)) {
+      out = out.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeAttr(docTitle)}</title>`);
+    } else {
+      out = out.replace(/<\/head>/i, `  <title>${escapeAttr(docTitle)}</title>\n</head>`);
+    }
+  }
+
+  const upsertMeta = (attrName: "name" | "property", attrVal: string, contentVal: string) => {
+    if (!contentVal) return;
+    const tag = `<meta ${attrName}="${attrVal}" content="${escapeAttr(contentVal)}" />`;
+    const re = new RegExp(`<meta\\s+[^>]*${attrName}=["']${attrVal}["'][^>]*>`, "i");
+    if (re.test(out)) {
+      out = out.replace(re, tag);
+    } else {
+      out = out.replace(/<\/head>/i, `    ${tag}\n  </head>`);
+    }
+  };
+
+  upsertMeta("name", "description", page.description);
+  upsertMeta("name", "keywords", page.keywords);
+  upsertMeta("name", "author", page.author);
+  upsertMeta("property", "og:title", page.ogTitle);
+  upsertMeta("property", "og:description", page.ogDescription);
+  if (page.ogImage && isSafeUrl(page.ogImage)) {
+    upsertMeta("property", "og:image", page.ogImage);
+  }
+  if (page.favicon && isSafeUrl(page.favicon)) {
+    out = out.replace(
+      /<link\s+rel=["'](?:shortcut\s+)?icon["'][^>]*>/i,
+      `<link rel="shortcut icon" href="${escapeAttr(page.favicon)}">`
+    );
+  }
+
+  const isCustomPage = page.group === "kustom" || page.id.startsWith("page-custom-") || !page.sourceFile;
+  if (isCustomPage) {
+    if (page.customHeading) {
+      out = out.replace(
+        /(<h2[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>)[\s\S]*?(<\/h2>)/i,
+        `$1${escapeAttr(page.customHeading)}$2`
+      );
+    }
+    if (page.customBodyHtml) {
+      out = out.replace(
+        /(<div[^>]*class=["'][^"']*Teks_Sejarah[^"']*["'][^>]*>)[\s\S]*?(<\/div>)/i,
+        `$1\n${sanitizeSafeHtml(page.customBodyHtml)}\n$2`
+      );
+    }
+    if (page.ogImage && isSafeUrl(page.ogImage)) {
+      out = out.replace(
+        /(<div[^>]*class=["'][^"']*post-thumbnail[^"']*["'][^>]*>[\s\S]*?<img[^>]*\bsrc=)(?:"[^"]*"|'[^']*')/i,
+        `$1"${escapeAttr(page.ogImage)}"`
+      );
+    }
+  }
+
+  return out;
+}
+
 export function sanitizeCollections(raw: unknown): ContentCollections {
   const col: ContentCollections = {
     articles: [],
@@ -501,6 +648,7 @@ export function sanitizeCollections(raw: unknown): ContentCollections {
     rapotLinks: [],
     rapotPages: {},
     themeColors: {},
+    htmlPages: [],
   };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return col;
   const src = raw as Record<string, unknown>;
@@ -623,6 +771,20 @@ export function sanitizeCollections(raw: unknown): ContentCollections {
   }
 
   col.themeColors = sanitizeThemeColors(src.themeColors);
+
+  if (Array.isArray(src.htmlPages)) {
+    const seenIds = new Set<string>();
+    const seenFiles = new Set<string>();
+    for (let i = 0; i < src.htmlPages.length && col.htmlPages.length < 120; i++) {
+      const pg = sanitizeHtmlPageRecord(src.htmlPages[i]);
+      if (!pg || seenIds.has(pg.id)) continue;
+      const fnLower = pg.fileName.toLowerCase();
+      if (!pg.deleted && seenFiles.has(fnLower)) continue;
+      seenIds.add(pg.id);
+      if (!pg.deleted) seenFiles.add(fnLower);
+      col.htmlPages.push(pg);
+    }
+  }
 
   return col;
 }
@@ -759,7 +921,7 @@ async function readJsonBody(request: Request): Promise<Record<string, unknown> |
   }
 }
 
-async function loadContentFromD1(db: D1Database): Promise<ContentPayload> {
+export async function loadContentFromD1(db: D1Database): Promise<ContentPayload> {
   const metaRow = await db
     .prepare("SELECT value FROM site_meta WHERE key = ?")
     .bind("overrides_updated_at")

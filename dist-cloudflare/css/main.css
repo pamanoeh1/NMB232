@@ -24,6 +24,154 @@
     display: block;
   }
 
+  .filterDiv.show {
+    -webkit-animation: psbSectionFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: psbSectionFadeUp 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes psbSectionFadeUp {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  /* ==========================================================================
+     Single-Page & Rapot Class Reveal Animations
+     ========================================================================== */
+  .single-page-content > article.post > .post-thumbnail {
+    -webkit-animation: psbSectionFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: psbSectionFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .single-page-content > article.post > .post-content {
+    -webkit-animation: psbPostCardReveal 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+    animation: psbPostCardReveal 0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both;
+  }
+
+  @keyframes psbPostCardReveal {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 18px, 0);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  /* Rapot Class Accordion / Spoiler Reveal (works with or without .hidden class) */
+  .single-page-content .post-content .spoiler {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    user-select: none;
+    -webkit-animation: psbSectionFadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: psbSectionFadeUp 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .single-page-content .post-content .spoiler::after {
+    content: "\f078";
+    font-family: "Font Awesome 5 Free";
+    font-weight: 900;
+    font-size: 0.78em;
+    opacity: 0.9;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .single-page-content .post-content .spoiler.is-open::after {
+    transform: rotate(180deg);
+  }
+
+  .single-page-content .post-content .spoiler + div {
+    display: block;
+    max-height: 0;
+    opacity: 0;
+    overflow: hidden;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(0, -6px, 0) scale(0.985);
+    transform-origin: top center;
+    transition:
+      max-height 0.34s cubic-bezier(0.4, 0, 0.2, 1),
+      opacity 0.24s ease,
+      transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0.34s;
+  }
+
+  .single-page-content .post-content .spoiler + div.show,
+  .single-page-content .post-content .hidden.show {
+    display: block;
+    max-height: 1600px;
+    opacity: 1;
+    overflow: visible;
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0) scale(1);
+    -webkit-animation: psbRapotGalleryIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: psbRapotGalleryIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+    transition:
+      max-height 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.26s ease,
+      transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+      visibility 0s linear 0s;
+  }
+
+  .single-page-content .post-content .spoiler + div.show .gallery-item,
+  .single-page-content .post-content .hidden.show .gallery-item {
+    -webkit-animation: psbRapotChipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: psbRapotChipIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(1) { animation-delay: 0.03s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(2) { animation-delay: 0.06s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(3) { animation-delay: 0.09s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(4) { animation-delay: 0.12s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(5) { animation-delay: 0.15s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(6) { animation-delay: 0.18s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(7) { animation-delay: 0.21s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(8) { animation-delay: 0.24s; }
+  .single-page-content .post-content .spoiler + div.show .gallery-item:nth-child(n+9) { animation-delay: 0.27s; }
+
+  @keyframes psbRapotGalleryIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 12px, 0) scale(0.975);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @keyframes psbRapotChipIn {
+    from {
+      opacity: 0;
+      transform: translate3d(0, 8px, 0) scale(0.94);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .filterDiv.show,
+    .single-page-content > article.post > .post-thumbnail,
+    .single-page-content > article.post > .post-content,
+    .single-page-content .post-content .spoiler,
+    .single-page-content .post-content .spoiler + div.show,
+    .single-page-content .post-content .spoiler + div.show .gallery-item {
+      animation: none !important;
+      transition: opacity 0.12s ease !important;
+    }
+  }
+
   /* Ensure admin button is accessible inside opened mobile/tablet drawer without changing closed view */
   @media only screen and (max-width: 1024px) {
     .header:not(.mobile-menu-hide) .header-buttons {
@@ -735,7 +883,8 @@
 
     .single-page-content > article.post > .post-thumbnail {
       width: auto;
-      margin: 60px 60px 0;
+      margin: 60px 10% 0;
+      box-sizing: border-box;
     }
 
     .single-page-content > article.post > .post-thumbnail > img {
@@ -745,9 +894,10 @@
     }
 
     .single-page-content > article.post > .post-content {
-      margin-top: -36px;
+      margin-top: 0;
       margin-left: 10%;
       margin-right: 10%;
+      box-sizing: border-box;
       padding: 24px 22px 24px;
     }
 
@@ -764,7 +914,8 @@
 
     .single-page-content > article.post > .post-thumbnail {
       width: auto;
-      margin: 60px 60px 0;
+      margin: 60px 10% 0;
+      box-sizing: border-box;
     }
 
     .single-page-content > article.post > .post-thumbnail > img {
@@ -777,6 +928,7 @@
       margin-top: 0;
       margin-left: 10%;
       margin-right: 10%;
+      box-sizing: border-box;
       padding: 20px 18px 22px;
     }
   }

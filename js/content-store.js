@@ -318,6 +318,92 @@
     return Boolean(colors && typeof colors === "object" && Object.keys(sanitizeThemeColors(colors)).length > 0);
   }
 
+  var DEFAULT_HTML_PAGES = [
+    { id: "page-index", sourceFile: "index.html", fileName: "index.html", group: "utama", label: "Beranda Utama (index.html)", title: "PSB NMB 232", description: "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai", keywords: "pesantren, nurul muhibbin, barabai, psb, santri", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-artikel", sourceFile: "artikel.html", fileName: "artikel.html", group: "artikel", label: "Templat Artikel Dinamis (artikel.html)", title: "PSB NMB 232", description: "Artikel dan informasi Pondok Pesantren Nurul Muhibbin Barabai", keywords: "artikel, pesantren, nurul muhibbin, barabai", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-rapot-putera", sourceFile: "RapotNMPutera.html", fileName: "RapotNMPutera.html", group: "rapot", label: "Pengisian Rapot Putera", title: "PSB NMB 232", description: "Pengisian nilai rapot santri Pondok Pesantren Nurul Muhibbin Putera Barabai", keywords: "rapot, nilai, santri putera, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-rapot-puteri", sourceFile: "RapotNMPuteri.html", fileName: "RapotNMPuteri.html", group: "rapot", label: "Pengisian Rapot Puteri", title: "PSB NMB 232", description: "Pengisian nilai rapot santri Pondok Pesantren Nurul Muhibbin Puteri Barabai", keywords: "rapot, nilai, santri puteri, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-blog-1", sourceFile: "blog-post-1.html", fileName: "blog-post-1.html", group: "artikel", label: "Artikel 1 — Persiapan ANBK", title: "PSB NMB 232", description: "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai", keywords: "anbk, artikel, pesantren, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-blog-2", sourceFile: "blog-post-2.html", fileName: "blog-post-2.html", group: "artikel", label: "Artikel 2 — Blog Post 2", title: "PSB NMB 232", description: "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai", keywords: "artikel, pesantren, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-blog-3", sourceFile: "blog-post-3.html", fileName: "blog-post-3.html", group: "artikel", label: "Artikel 3 — Blog Post 3", title: "PSB NMB 232", description: "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai", keywords: "artikel, pesantren, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-blog-4", sourceFile: "blog-post-4.html", fileName: "blog-post-4.html", group: "artikel", label: "Artikel 4 — Blog Post 4", title: "PSB NMB 232", description: "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai", keywords: "artikel, pesantren, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-asrama", sourceFile: "Galeri-asrama.html", fileName: "Galeri-asrama.html", group: "galeri", label: "Galeri — Asrama", title: "PSB NMB 232", description: "Galeri Asrama Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, asrama, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-dapur", sourceFile: "Galeri-dapur.html", fileName: "Galeri-dapur.html", group: "galeri", label: "Galeri — Dapur", title: "PSB NMB 232", description: "Galeri Dapur Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, dapur, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-gerbang", sourceFile: "Galeri-gerbang.html", fileName: "Galeri-gerbang.html", group: "galeri", label: "Galeri — Gerbang", title: "PSB NMB 232", description: "Galeri Gerbang Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, gerbang, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-kantin", sourceFile: "Galeri-kantin.html", fileName: "Galeri-kantin.html", group: "galeri", label: "Galeri — Kantin", title: "PSB NMB 232", description: "Galeri Kantin Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, kantin, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-lokal", sourceFile: "Galeri-lokal.html", fileName: "Galeri-lokal.html", group: "galeri", label: "Galeri — Lokal Belajar", title: "PSB NMB 232", description: "Galeri Lokal Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, lokal, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-mck", sourceFile: "Galeri-mck.html", fileName: "Galeri-mck.html", group: "galeri", label: "Galeri — MCK", title: "PSB NMB 232", description: "Galeri MCK Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, mck, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-mushalla", sourceFile: "Galeri-mushalla.html", fileName: "Galeri-mushalla.html", group: "galeri", label: "Galeri — Mushalla", title: "PSB NMB 232", description: "Galeri Mushalla Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, mushalla, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-rumah", sourceFile: "Galeri-rumah.html", fileName: "Galeri-rumah.html", group: "galeri", label: "Galeri — Rumah Pengasuh", title: "PSB NMB 232", description: "Galeri Rumah Pengasuh Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, rumah, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-galeri-taman", sourceFile: "Galeri-taman.html", fileName: "Galeri-taman.html", group: "galeri", label: "Galeri — Taman", title: "PSB NMB 232", description: "Galeri Taman Pondok Pesantren Nurul Muhibbin Barabai", keywords: "galeri, taman, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-kegiatan-01", sourceFile: "Kegiatan-01.html", fileName: "Kegiatan-01.html", group: "galeri", label: "Galeri Kegiatan 01", title: "PSB NMB 232", description: "Kegiatan Santri Pondok Pesantren Nurul Muhibbin Barabai", keywords: "kegiatan, santri, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-kegiatan-02", sourceFile: "Kegiatan-02.html", fileName: "Kegiatan-02.html", group: "galeri", label: "Galeri Kegiatan 02", title: "PSB NMB 232", description: "Kegiatan Santri Pondok Pesantren Nurul Muhibbin Barabai", keywords: "kegiatan, santri, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-kegiatan-03", sourceFile: "Kegiatan-03.html", fileName: "Kegiatan-03.html", group: "galeri", label: "Galeri Kegiatan 03", title: "PSB NMB 232", description: "Kegiatan Santri Pondok Pesantren Nurul Muhibbin Barabai", keywords: "kegiatan, santri, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-kegiatan-04", sourceFile: "Kegiatan-04.html", fileName: "Kegiatan-04.html", group: "galeri", label: "Galeri Kegiatan 04", title: "PSB NMB 232", description: "Kegiatan Santri Pondok Pesantren Nurul Muhibbin Barabai", keywords: "kegiatan, santri, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-portfolio-1", sourceFile: "portfolio-1.html", fileName: "portfolio-1.html", group: "galeri", label: "Biografi — Abah Guru Barabai", title: "PSB NMB 232", description: "Biografi Pendiri Pondok Pesantren Nurul Muhibbin Barabai", keywords: "biografi, nurul muhibbin, barabai", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-portfolio-2", sourceFile: "portfolio-2.html", fileName: "portfolio-2.html", group: "galeri", label: "Portofolio Detail 2", title: "PSB NMB 232", description: "Galeri Detail Pondok Pesantren Nurul Muhibbin Barabai", keywords: "portofolio, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+    { id: "page-portfolio-3", sourceFile: "portfolio-3.html", fileName: "portfolio-3.html", group: "galeri", label: "Portofolio Detail 3", title: "PSB NMB 232", description: "Galeri Detail Pondok Pesantren Nurul Muhibbin Barabai", keywords: "portofolio, nurul muhibbin", author: "Pondok Pesantren Nurul Muhibbin Barabai", favicon: "50P.png", htmlLang: "en" },
+  ];
+
+  var DEFAULT_PAGE_GROUPS = {
+    utama: "Utama",
+    rapot: "Pengisian Rapot",
+    artikel: "Artikel",
+    galeri: "Galeri & Biografi",
+    kustom: "Halaman Kustom",
+  };
+
+  function normalizeHtmlFileName(raw) {
+    if (typeof raw !== "string") return "";
+    var trimmed = raw.trim();
+    if (!trimmed) return "";
+    if (trimmed.indexOf("/") !== -1 || trimmed.indexOf("\\") !== -1 || trimmed.indexOf("..") !== -1) return "";
+    if (/[?#:\s]/.test(trimmed)) return "";
+    if (!/^[a-zA-Z0-9_-]{1,80}(\.html)?$/i.test(trimmed)) return "";
+    var base = trimmed.replace(/\.html$/i, "");
+    if (!base || base.length > 80) return "";
+    return base + ".html";
+  }
+
+  function sanitizeHtmlPageRecord(entry) {
+    if (!entry || typeof entry !== "object") return null;
+    var id = typeof entry.id === "string" ? entry.id.trim() : "";
+    if (!/^[a-zA-Z0-9_-]{1,60}$/.test(id)) return null;
+    var sourceFile = normalizeHtmlFileName(entry.sourceFile || "");
+    var fileName = normalizeHtmlFileName(entry.fileName || sourceFile);
+    if (!fileName) return null;
+    if (sourceFile === "index.html") {
+      fileName = "index.html";
+    }
+    var favicon = typeof entry.favicon === "string" ? entry.favicon.trim() : "";
+    if (favicon && !isSafeUrl(favicon)) favicon = "";
+    var ogImage = typeof entry.ogImage === "string" ? entry.ogImage.trim() : "";
+    if (ogImage && !isSafeUrl(ogImage)) ogImage = "";
+    var rawLang = typeof entry.htmlLang === "string" ? entry.htmlLang.trim() : "";
+    var htmlLang = /^[a-zA-Z]{2,5}(?:-[a-zA-Z0-9]{2,8})?$/.test(rawLang) ? rawLang : "en";
+    var group = DEFAULT_PAGE_GROUPS[entry.group] ? entry.group : (sourceFile ? "utama" : "kustom");
+
+    return {
+      id: id,
+      sourceFile: sourceFile,
+      fileName: fileName,
+      group: group,
+      deleted: Boolean(entry.deleted),
+      label: typeof entry.label === "string" ? entry.label.trim().slice(0, 120) : fileName,
+      title: typeof entry.title === "string" ? entry.title.trim().slice(0, 180) : "",
+      description: typeof entry.description === "string" ? entry.description.trim().slice(0, 400) : "",
+      keywords: typeof entry.keywords === "string" ? entry.keywords.trim().slice(0, 300) : "",
+      author: typeof entry.author === "string" ? entry.author.trim().slice(0, 150) : "",
+      favicon: favicon.slice(0, 1000),
+      htmlLang: htmlLang,
+      ogTitle: typeof entry.ogTitle === "string" ? entry.ogTitle.trim().slice(0, 180) : "",
+      ogDescription: typeof entry.ogDescription === "string" ? entry.ogDescription.trim().slice(0, 400) : "",
+      ogImage: ogImage.slice(0, 1000),
+      customHeading: typeof entry.customHeading === "string" ? entry.customHeading.trim().slice(0, 200) : "",
+      customBodyHtml: typeof entry.customBodyHtml === "string" ? sanitizeSafeHtml(entry.customBodyHtml) : "",
+    };
+  }
+
   function createEmptyCollections() {
     return {
       articles: [],
@@ -326,6 +412,7 @@
       rapotLinks: [],
       rapotPages: {},
       themeColors: {},
+      htmlPages: [],
     };
   }
 
@@ -519,6 +606,20 @@
       col.themeColors = sanitizeThemeColors(raw.themeColors);
     }
 
+    if (Array.isArray(raw.htmlPages)) {
+      var seenPageIds = {};
+      var seenPageFiles = {};
+      for (var p = 0; p < raw.htmlPages.length && col.htmlPages.length < 120; p++) {
+        var pg = sanitizeHtmlPageRecord(raw.htmlPages[p]);
+        if (!pg || seenPageIds[pg.id]) continue;
+        var fnLower = pg.fileName.toLowerCase();
+        if (!pg.deleted && seenPageFiles[fnLower]) continue;
+        seenPageIds[pg.id] = true;
+        if (!pg.deleted) seenPageFiles[fnLower] = true;
+        col.htmlPages.push(pg);
+      }
+    }
+
     return col;
   }
 
@@ -530,6 +631,7 @@
     if (Array.isArray(collections.rapotLinks) && collections.rapotLinks.length > 0) return true;
     if (collections.rapotPages && (collections.rapotPages.puteri || collections.rapotPages.putera)) return true;
     if (hasThemeColorsData(collections.themeColors)) return true;
+    if (Array.isArray(collections.htmlPages) && collections.htmlPages.length > 0) return true;
     return false;
   }
 
@@ -662,6 +764,7 @@
     if (item.type === "link") {
       if (typeof item.href === "string" && isSafeUrl(item.href)) {
         el.setAttribute("href", item.href);
+        el.removeAttribute("data-orig-page-href");
       }
       if (typeof item.text === "string" && el.children.length === 0) {
         el.textContent = item.text;
@@ -980,6 +1083,242 @@
     };
   }
 
+  function getDefaultHtmlPages() {
+    return cloneJson(DEFAULT_HTML_PAGES).map(function (item) {
+      return Object.assign({
+        deleted: false,
+        ogTitle: "",
+        ogDescription: "",
+        ogImage: "",
+        customHeading: "",
+        customBodyHtml: "",
+        isDefault: true,
+        overridden: false,
+      }, item);
+    });
+  }
+
+  function getEffectiveHtmlPages(payload) {
+    var clean = sanitizePayload(payload);
+    var defaults = getDefaultHtmlPages();
+    var overrides = (clean.collections && clean.collections.htmlPages) || [];
+    var map = {};
+    var custom = [];
+    for (var i = 0; i < overrides.length; i++) {
+      map[overrides[i].id] = overrides[i];
+    }
+
+    var mergedDefaults = [];
+    for (var j = 0; j < defaults.length; j++) {
+      var def = defaults[j];
+      var ov = map[def.id];
+      if (ov) {
+        mergedDefaults.push({
+          id: def.id,
+          sourceFile: def.sourceFile,
+          fileName: def.sourceFile === "index.html" ? "index.html" : (ov.fileName || def.fileName),
+          group: def.group,
+          isDefault: true,
+          overridden: true,
+          deleted: false,
+          label: ov.label || def.label,
+          title: ov.title || def.title,
+          description: ov.description || def.description,
+          keywords: ov.keywords || def.keywords,
+          author: ov.author || def.author,
+          favicon: ov.favicon || def.favicon,
+          htmlLang: ov.htmlLang || def.htmlLang,
+          ogTitle: ov.ogTitle || "",
+          ogDescription: ov.ogDescription || "",
+          ogImage: ov.ogImage || "",
+          customHeading: ov.customHeading || "",
+          customBodyHtml: ov.customBodyHtml || "",
+        });
+        delete map[def.id];
+      } else {
+        mergedDefaults.push(def);
+      }
+    }
+
+    for (var k = 0; k < overrides.length; k++) {
+      if (map[overrides[k].id]) {
+        custom.push(Object.assign({
+          isDefault: false,
+          overridden: true,
+          group: "kustom",
+        }, overrides[k]));
+      }
+    }
+
+    return custom.concat(mergedDefaults);
+  }
+
+  function buildHtmlAliasMaps(payload) {
+    var pages = getEffectiveHtmlPages(payload);
+    var sourceToCurrent = {};
+    var currentToPage = {};
+    var idToPage = {};
+    for (var i = 0; i < pages.length; i++) {
+      var pg = pages[i];
+      if (pg.deleted) continue;
+      idToPage[pg.id] = pg;
+      currentToPage[pg.fileName.toLowerCase()] = pg;
+      if (pg.sourceFile) {
+        sourceToCurrent[pg.sourceFile.toLowerCase()] = pg;
+      }
+    }
+    return {
+      pages: pages,
+      sourceToCurrent: sourceToCurrent,
+      currentToPage: currentToPage,
+      idToPage: idToPage,
+    };
+  }
+
+  function resolveLogicalSourceFile(fileName, payload) {
+    var raw = String(fileName || "").split("/").pop().trim();
+    if (!raw) return "index.html";
+    var maps = buildHtmlAliasMaps(payload);
+    var lower = raw.toLowerCase();
+    if (maps.currentToPage[lower]) {
+      return maps.currentToPage[lower].sourceFile || maps.currentToPage[lower].fileName;
+    }
+    if (maps.sourceToCurrent[lower]) {
+      return maps.sourceToCurrent[lower].sourceFile || raw;
+    }
+    return raw;
+  }
+
+  function upsertMetaTag(doc, attrName, attrValue, contentVal, origAttrKey) {
+    if (!doc || !doc.head) return;
+    var selector = 'meta[' + attrName + '="' + String(attrValue).replace(/"/g, '\\"') + '"]';
+    var el = doc.head.querySelector(selector);
+    if (!el && !contentVal) return;
+    if (!el) {
+      el = doc.createElement("meta");
+      el.setAttribute(attrName, attrValue);
+      el.setAttribute("data-cms-created", "1");
+      doc.head.appendChild(el);
+    }
+    if (!el.hasAttribute(origAttrKey)) {
+      el.setAttribute(origAttrKey, el.getAttribute("content") || "");
+    }
+    if (contentVal) {
+      el.setAttribute("content", contentVal);
+    } else if (el.getAttribute("data-cms-created") === "1") {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    } else {
+      el.setAttribute("content", el.getAttribute(origAttrKey) || "");
+    }
+  }
+
+  function applyHtmlPageOverrides(doc, clean) {
+    if (!doc) return;
+    var maps = buildHtmlAliasMaps(clean);
+
+    // 1. Rewrite internal .html <a href="..."> links cleanly using original baseline
+    var anchors = doc.querySelectorAll("a[href]");
+    for (var i = 0; i < anchors.length; i++) {
+      var a = anchors[i];
+      if (a.closest && a.closest("#psb-admin-backdrop")) continue;
+      var origHref = a.hasAttribute("data-orig-page-href")
+        ? (a.getAttribute("data-orig-page-href") || "")
+        : (a.getAttribute("href") || "");
+      var trimmed = origHref.trim();
+      if (!trimmed || /^(https?:\/\/|mailto:|tel:|javascript:|#|\/\/)/i.test(trimmed)) continue;
+      var match = trimmed.match(/^(\.?\/?)([a-zA-Z0-9_-]+\.html)([?#].*)?$/i);
+      if (!match) continue;
+      if (!a.hasAttribute("data-orig-page-href")) {
+        a.setAttribute("data-orig-page-href", origHref);
+      }
+      var prefix = match[1] || "";
+      var baseFile = match[2];
+      var suffix = match[3] || "";
+      var mapped = maps.sourceToCurrent[baseFile.toLowerCase()] || maps.currentToPage[baseFile.toLowerCase()];
+      if (mapped && mapped.fileName) {
+        a.setAttribute("href", prefix + mapped.fileName + suffix);
+      } else {
+        a.setAttribute("href", origHref);
+      }
+    }
+
+    // 2. Apply document-level head metadata & optional custom page content
+    var loc = doc.defaultView && doc.defaultView.location ? doc.defaultView.location : null;
+    if (!loc) return;
+    var rawPath = String(loc.pathname || "");
+    var currentFile = rawPath.split("/").pop() || "index.html";
+    if (!currentFile || currentFile === "/") currentFile = "index.html";
+
+    var params = new URLSearchParams(loc.search || "");
+    var pageIdParam = params.get("page") || "";
+    var activePage = null;
+    if (pageIdParam && maps.idToPage[pageIdParam]) {
+      activePage = maps.idToPage[pageIdParam];
+    } else if (maps.currentToPage[currentFile.toLowerCase()]) {
+      activePage = maps.currentToPage[currentFile.toLowerCase()];
+    } else if (maps.sourceToCurrent[currentFile.toLowerCase()]) {
+      activePage = maps.sourceToCurrent[currentFile.toLowerCase()];
+    }
+    if (!activePage) return;
+
+    var rootEl = doc.documentElement;
+    if (rootEl) {
+      if (!rootEl.hasAttribute("data-orig-doc-title")) {
+        rootEl.setAttribute("data-orig-doc-title", doc.title || "");
+      }
+      if (!rootEl.hasAttribute("data-orig-html-lang")) {
+        rootEl.setAttribute("data-orig-html-lang", rootEl.getAttribute("lang") || "en");
+      }
+      if (activePage.overridden && activePage.title) {
+        doc.title = activePage.title;
+      } else {
+        doc.title = rootEl.getAttribute("data-orig-doc-title") || doc.title;
+      }
+      if (activePage.overridden && activePage.htmlLang) {
+        rootEl.setAttribute("lang", activePage.htmlLang);
+      } else {
+        rootEl.setAttribute("lang", rootEl.getAttribute("data-orig-html-lang") || "en");
+      }
+    }
+
+    upsertMetaTag(doc, "name", "description", activePage.overridden ? activePage.description : "", "data-orig-meta-desc");
+    upsertMetaTag(doc, "name", "keywords", activePage.overridden ? activePage.keywords : "", "data-orig-meta-kw");
+    upsertMetaTag(doc, "name", "author", activePage.overridden ? activePage.author : "", "data-orig-meta-author");
+    upsertMetaTag(doc, "property", "og:title", activePage.overridden ? activePage.ogTitle : "", "data-orig-og-title");
+    upsertMetaTag(doc, "property", "og:description", activePage.overridden ? activePage.ogDescription : "", "data-orig-og-desc");
+    upsertMetaTag(doc, "property", "og:image", activePage.overridden ? activePage.ogImage : "", "data-orig-og-image");
+
+    var iconLink = doc.head ? doc.head.querySelector('link[rel="shortcut icon"], link[rel="icon"]') : null;
+    if (iconLink) {
+      if (!iconLink.hasAttribute("data-orig-icon-href")) {
+        iconLink.setAttribute("data-orig-icon-href", iconLink.getAttribute("href") || "50P.png");
+      }
+      if (activePage.overridden && activePage.favicon && isSafeUrl(activePage.favicon)) {
+        iconLink.setAttribute("href", activePage.favicon);
+      } else {
+        iconLink.setAttribute("href", iconLink.getAttribute("data-orig-icon-href") || "50P.png");
+      }
+    }
+
+    // Populate custom standalone HTML pages cloned from artikel.html
+    if (!activePage.isDefault) {
+      var catEl = doc.querySelector(".entry-meta-top a");
+      if (catEl) catEl.textContent = "Halaman";
+      var h2El = doc.querySelector("h2.entry-title");
+      if (h2El && (activePage.customHeading || activePage.title || activePage.label)) {
+        h2El.textContent = activePage.customHeading || activePage.title || activePage.label;
+      }
+      var bodyEl = doc.querySelector(".entry-content .Teks_Sejarah");
+      if (bodyEl && activePage.customBodyHtml) {
+        bodyEl.innerHTML = sanitizeSafeHtml(activePage.customBodyHtml);
+      }
+      var thumbImg = doc.querySelector(".post-thumbnail img");
+      if (thumbImg && activePage.ogImage && isSafeUrl(activePage.ogImage)) {
+        thumbImg.setAttribute("src", activePage.ogImage);
+      }
+    }
+  }
+
   function renderBlogCollectionDom(doc, clean) {
     var grid = doc.querySelector(".blog-masonry");
     if (!grid) return;
@@ -1120,12 +1459,14 @@
     var loc = doc.defaultView && doc.defaultView.location ? doc.defaultView.location : null;
     if (!loc) return;
     var path = String(loc.pathname || "");
-    var fileName = path.split("/").pop() || "";
+    var rawFileName = path.split("/").pop() || "";
+    var fileName = resolveLogicalSourceFile(rawFileName, clean);
     var isDynamicArticle = fileName === "artikel.html" || fileName === "artikel";
     var isBuiltInBlog = /^blog-post-[1-4]\.html?$/i.test(fileName);
     if (!isDynamicArticle && !isBuiltInBlog) return;
 
     var params = new URLSearchParams(loc.search || "");
+    if (params.get("page")) return;
     var queryId = params.get("id") || "";
     var list = (clean.collections && clean.collections.articles) || [];
     var matched = null;
@@ -1189,7 +1530,8 @@
   function applyRapotPage(doc, clean) {
     var loc = doc.defaultView && doc.defaultView.location ? doc.defaultView.location : null;
     if (!loc) return;
-    var fileName = String(loc.pathname || "").split("/").pop() || "";
+    var rawFileName = String(loc.pathname || "").split("/").pop() || "";
+    var fileName = resolveLogicalSourceFile(rawFileName, clean);
     var unitKey = "";
     if (/^RapotNMPuteri/i.test(fileName)) unitKey = "puteri";
     else if (/^RapotNMPutera/i.test(fileName)) unitKey = "putera";
@@ -1263,6 +1605,9 @@
         html += "  </div></div>";
       }
       container.innerHTML = html;
+      if (doc.defaultView && typeof doc.defaultView.syncRapotTriggers === "function") {
+        doc.defaultView.syncRapotTriggers();
+      }
     }
   }
 
@@ -1385,6 +1730,9 @@
       }
     }
 
+    // 2b. Rewrite internal .html links and update <title>/<meta>/<html lang> after collections & item overrides
+    applyHtmlPageOverrides(doc, clean);
+
     // 3. Refresh Isotope / Language UI when running in browser
     var win = doc.defaultView;
     if (win && win.PsbSiteUi) {
@@ -1471,8 +1819,11 @@
     VALID_GALLERY_CATEGORIES: VALID_GALLERY_CATEGORIES,
     DEFAULT_THEME_COLORS: DEFAULT_THEME_COLORS,
     THEME_COLOR_KEYS: THEME_COLOR_KEYS,
+    DEFAULT_HTML_PAGES: DEFAULT_HTML_PAGES,
+    DEFAULT_PAGE_GROUPS: DEFAULT_PAGE_GROUPS,
     isSafeUrl: isSafeUrl,
     normalizeHexColor: normalizeHexColor,
+    normalizeHtmlFileName: normalizeHtmlFileName,
     sanitizeThemeColors: sanitizeThemeColors,
     hasThemeColorsData: hasThemeColorsData,
     buildThemeColorCss: buildThemeColorCss,
@@ -1493,6 +1844,11 @@
     getEffectiveRapotLinks: getEffectiveRapotLinks,
     getDefaultRapotPage: getDefaultRapotPage,
     getEffectiveRapotPage: getEffectiveRapotPage,
+    getDefaultHtmlPages: getDefaultHtmlPages,
+    getEffectiveHtmlPages: getEffectiveHtmlPages,
+    buildHtmlAliasMaps: buildHtmlAliasMaps,
+    resolveLogicalSourceFile: resolveLogicalSourceFile,
+    applyHtmlPageOverrides: applyHtmlPageOverrides,
     loadFromStorage: loadFromStorage,
     saveToStorage: saveToStorage,
   };

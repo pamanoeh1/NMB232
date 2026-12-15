@@ -8,9 +8,15 @@ const store = require("./content-store.js") as {
   isSafeUrl: (url: string) => boolean;
   sanitizeSafeHtml: (html: string) => string;
   normalizeHexColor: (val: string) => string;
+  normalizeHtmlFileName: (raw: unknown) => string;
   sanitizeThemeColors: (raw: unknown) => Record<string, string>;
   hasThemeColorsData: (colors: unknown) => boolean;
   buildThemeColorCss: (colors: unknown) => string;
+  resolveLogicalSourceFile: (fileName: string, payload: unknown) => string;
+  buildHtmlAliasMaps: (payload: unknown) => {
+    sourceToCurrent: Record<string, { id: string; fileName: string; sourceFile: string }>;
+    currentToPage: Record<string, { id: string; fileName: string; sourceFile: string }>;
+  };
   sanitizePayload: (raw: unknown) => {
     version: number;
     updatedAt: string;
@@ -23,6 +29,13 @@ const store = require("./content-store.js") as {
       rapotLinks: Array<{ id: string; unitName: string; linkText: string; href: string }>;
       rapotPages: { puteri?: { unitLabel: string; classes: Array<{ name: string; links: Array<{ label: string; href: string }> }> } };
       themeColors: Record<string, string>;
+      htmlPages: Array<{
+        id: string;
+        sourceFile: string;
+        fileName: string;
+        title: string;
+        customBodyHtml: string;
+      }>;
     };
   };
   mergeOverrides: (local: unknown, remote: unknown) => {
@@ -242,5 +255,60 @@ describe("PsbContentStore", () => {
       collections: { themeColors: { lightTextColor: "#112233", accentColor: "bad" } },
     });
     assert.deepEqual(payload.collections.themeColors, { lightTextColor: "#112233" });
+  });
+
+  it("normalizes .html filenames, locks index.html, deduplicates, and resolves renamed aliases", () => {
+    assert.equal(store.normalizeHtmlFileName("info-anbk"), "info-anbk.html");
+    assert.equal(store.normalizeHtmlFileName("Rapot_Putera.html"), "Rapot_Putera.html");
+    assert.equal(store.normalizeHtmlFileName("../etc/passwd"), "");
+    assert.equal(store.normalizeHtmlFileName("folder/page.html"), "");
+    assert.equal(store.normalizeHtmlFileName("javascript:alert(1)"), "");
+    assert.equal(store.normalizeHtmlFileName("file spasi.html"), "");
+
+    const payload = store.sanitizePayload({
+      collections: {
+        htmlPages: [
+          {
+            id: "page-index",
+            sourceFile: "index.html",
+            fileName: "beranda-baru.html",
+            title: "Beranda Resmi NMB",
+            favicon: "javascript:alert(1)",
+          },
+          {
+            id: "page-blog-1",
+            sourceFile: "blog-post-1.html",
+            fileName: "info-anbk",
+            title: "Info ANBK Santri",
+            description: "Persiapan ANBK MTs Nurul Muhibbin",
+          },
+          {
+            id: "page-dup",
+            sourceFile: "blog-post-2.html",
+            fileName: "info-anbk.html",
+            title: "Duplikat Harus Dibuang",
+          },
+          {
+            id: "page-custom-1",
+            sourceFile: "artikel.html",
+            fileName: "profil-kilat.html",
+            group: "kustom",
+            customHeading: "Profil Kilat",
+            customBodyHtml: "<p>Resmi</p><script>evil()</script>",
+          },
+        ],
+      },
+    });
+
+    assert.equal(payload.collections.htmlPages.length, 3);
+    assert.equal(payload.collections.htmlPages[0].fileName, "index.html");
+    assert.equal(payload.collections.htmlPages[1].fileName, "info-anbk.html");
+    assert.equal(payload.collections.htmlPages[2].customBodyHtml, "<p>Resmi</p>");
+
+    const maps = store.buildHtmlAliasMaps(payload);
+    assert.equal(maps.sourceToCurrent["blog-post-1.html"].fileName, "info-anbk.html");
+    assert.equal(maps.currentToPage["info-anbk.html"].sourceFile, "blog-post-1.html");
+    assert.equal(store.resolveLogicalSourceFile("info-anbk.html", payload), "blog-post-1.html");
+    assert.equal(store.resolveLogicalSourceFile("profil-kilat.html", payload), "artikel.html");
   });
 });

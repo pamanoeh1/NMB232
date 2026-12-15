@@ -6,6 +6,9 @@ import multer from "multer";
 import {
   ContentOverrideItem,
   ContentPayload,
+  HtmlPageRecord,
+  normalizeHtmlFileName,
+  rewriteHtmlDocumentMetadata,
   sanitizeOverrides,
 } from "./functions/api/[[path]].js";
 
@@ -430,6 +433,64 @@ app.post("/api/upload", requireAdmin, handleUpload);
 
 // Serve static HTML, CSS, JS, images, and uploads from workspace root
 app.use("/uploads", express.static(UPLOADS_DIR));
+
+// Handle root and *.html routes with custom/renamed filenames and SSR metadata overrides
+app.use((req: Request, res: Response, next: NextFunction) => {
+  if (req.method !== "GET" && req.method !== "HEAD") {
+    return next();
+  }
+  let requested = "";
+  if (req.path === "/") {
+    requested = "index.html";
+  } else {
+    const m = req.path.match(/^\/([a-zA-Z0-9_-]{1,80}\.html)$/i);
+    if (!m) return next();
+    requested = normalizeHtmlFileName(m[1]);
+    if (!requested) return next();
+  }
+
+  const content = loadContent();
+  const pages = content.collections?.htmlPages || [];
+  const activeByFile = pages.find(
+    (p: HtmlPageRecord) => !p.deleted && p.fileName.toLowerCase() === requested.toLowerCase()
+  );
+
+  if (!activeByFile) {
+    const renamedSource = pages.find(
+      (p: HtmlPageRecord) =>
+        !p.deleted &&
+        p.sourceFile &&
+        p.sourceFile.toLowerCase() === requested.toLowerCase() &&
+        p.fileName.toLowerCase() !== requested.toLowerCase() &&
+        p.sourceFile.toLowerCase() !== "index.html"
+    );
+    if (renamedSource) {
+      const qIdx = req.url.indexOf("?");
+      const querySuffix = qIdx !== -1 ? req.url.slice(qIdx) : "";
+      res.redirect(302, `/${renamedSource.fileName}${querySuffix}`);
+      return;
+    }
+  }
+
+  const templateFile = normalizeHtmlFileName(activeByFile?.sourceFile || requested) || requested;
+  const resolvedPath = path.resolve(ROOT_DIR, templateFile);
+  if (
+    !resolvedPath.startsWith(ROOT_DIR + path.sep) ||
+    !fs.existsSync(resolvedPath) ||
+    !fs.statSync(resolvedPath).isFile()
+  ) {
+    return next();
+  }
+
+  let html = fs.readFileSync(resolvedPath, "utf8");
+  if (activeByFile) {
+    html = rewriteHtmlDocumentMetadata(html, activeByFile);
+  }
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.send(req.method === "HEAD" ? "" : html);
+});
+
 app.use(express.static(ROOT_DIR, { extensions: ["html"] }));
 
 app.listen(PORT, "0.0.0.0", () => {

@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
   handleCmsRequest,
+  normalizeHtmlFileName,
+  rewriteHtmlDocumentMetadata,
   D1Database,
   D1PreparedStatement,
   D1Result,
@@ -464,5 +466,128 @@ describe("Cloudflare Worker entrypoint (src/worker.ts)", () => {
   it("returns 404 for non-API requests when env.ASSETS is unavailable", async () => {
     const res = await worker.fetch(new Request("https://example.com/"), {});
     assert.equal(res.status, 404);
+  });
+
+  it("serves renamed and custom .html pages from D1 with rewritten metadata and blocks traversal", async () => {
+    assert.equal(normalizeHtmlFileName("info-anbk"), "info-anbk.html");
+    assert.equal(normalizeHtmlFileName("../hack.html"), "");
+
+    const db = new InMemoryD1();
+    const env = { DB: db };
+    const setupRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: "rahasia123" }),
+      }),
+      env
+    );
+    const { token } = (await setupRes.json()) as { token: string };
+
+    const saveRes = await handleCmsRequest(
+      new Request("https://example.com/api/cms?action=content_save", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          collections: {
+            htmlPages: [
+              {
+                id: "page-blog-1",
+                sourceFile: "blog-post-1.html",
+                fileName: "info-anbk.html",
+                title: "Info ANBK Terbaru",
+                description: "Jadwal ANBK Santri",
+                htmlLang: "id",
+              },
+              {
+                id: "page-custom-99999",
+                sourceFile: "artikel.html",
+                fileName: "profil-kilat.html",
+                group: "kustom",
+                title: "Profil Kilat NMB",
+                customHeading: "Profil Kilat Pesantren",
+                customBodyHtml: "<p>Resmi</p><script>alert(1)</script>",
+                htmlLang: "id",
+              },
+            ],
+          },
+        }),
+      }),
+      env
+    );
+    assert.equal(saveRes.status, 200);
+
+    const mockAssets = {
+      async fetch(req: Request) {
+        const u = new URL(req.url);
+        if (u.pathname === "/blog-post-1.html") {
+          return new Response('<html lang="en"><head><title>PSB NMB 232</title><meta name="description" content="Lama" /></head><body><h1>ANBK</h1></body></html>', {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          });
+        }
+        if (u.pathname === "/artikel.html") {
+          return new Response('<html lang="en"><head><title>PSB NMB 232</title></head><body><h2 class="entry-title">Old</h2><div class="Teks_Sejarah"><p>Old</p></div></body></html>', {
+            status: 200,
+            headers: { "Content-Type": "text/html" },
+          });
+        }
+        return new Response("Not Found", { status: 404 });
+      },
+    };
+
+    // Renamed built-in page serves 200 from template with rewritten <title>, <meta>, <html lang>
+    const renamedRes = await worker.fetch(new Request("https://example.com/info-anbk.html"), {
+      DB: db,
+      ASSETS: mockAssets,
+    });
+    assert.equal(renamedRes.status, 200);
+    const renamedHtml = await renamedRes.text();
+    assert.ok(renamedHtml.includes("<title>Info ANBK Terbaru</title>"));
+    assert.ok(renamedHtml.includes('lang="id"'));
+    assert.ok(renamedHtml.includes('content="Jadwal ANBK Santri"'));
+
+    // Custom page clones artikel.html and sanitizes custom body HTML
+    const customRes = await worker.fetch(new Request("https://example.com/profil-kilat.html"), {
+      DB: db,
+      ASSETS: mockAssets,
+    });
+    assert.equal(customRes.status, 200);
+    const customHtml = await customRes.text();
+    assert.ok(customHtml.includes("Profil Kilat Pesantren"));
+    assert.ok(customHtml.includes("<p>Resmi</p>"));
+    assert.ok(!customHtml.includes("<script>alert(1)</script>"));
+
+    // Traversal / unknown HTML path stays 404
+    const badRes = await worker.fetch(new Request("https://example.com/tidak-ada.html"), {
+      DB: db,
+      ASSETS: mockAssets,
+    });
+    assert.equal(badRes.status, 404);
+
+    // Direct helper escapes XSS in title
+    const escaped = rewriteHtmlDocumentMetadata("<head><title>Old</title></head>", {
+      id: "page-1",
+      sourceFile: "blog-post-1.html",
+      fileName: "a.html",
+      group: "artikel",
+      deleted: false,
+      label: "A",
+      title: 'Judul <script>xss</script>',
+      description: "",
+      keywords: "",
+      author: "",
+      favicon: "",
+      htmlLang: "id",
+      ogTitle: "",
+      ogDescription: "",
+      ogImage: "",
+      customHeading: "",
+      customBodyHtml: "",
+    });
+    assert.ok(!escaped.includes("<script>"));
   });
 });

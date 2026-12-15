@@ -180,22 +180,45 @@ var PageTransitions = (function ($) {
       });
   }
 
+  var ajaxHideTimer = null;
+
   function syncAjaxOverlay() {
     var $overlay = $("#page-ajax-loaded");
 
     function showOverlay() {
-      $overlay.removeClass("animated-section-moveToRight closed");
+      if (ajaxHideTimer) {
+        clearTimeout(ajaxHideTimer);
+        ajaxHideTimer = null;
+      }
+      $overlay.removeClass("animated-section-moveToRight animated-section-moveFromLeft closed");
+      if ($overlay[0]) {
+        void $overlay[0].offsetWidth;
+      }
+      if (!isReducedMotion()) {
+        $overlay.addClass("animated-section-moveFromLeft");
+      }
       $overlay.show();
       $("body").addClass("ajax-page-visible");
     }
 
     function hideOverlay() {
-      $overlay.addClass("animated-section-moveToRight closed");
+      if (ajaxHideTimer) {
+        clearTimeout(ajaxHideTimer);
+        ajaxHideTimer = null;
+      }
+      $overlay.removeClass("animated-section-moveFromLeft");
+      if (!isReducedMotion()) {
+        $overlay.addClass("animated-section-moveToRight");
+      }
+      $overlay.addClass("closed");
       $("body").removeClass("ajax-page-visible");
-      setTimeout(function () {
-        $("#page-ajax-loaded.closed").html("");
-        $overlay.hide();
-      }, 360);
+      ajaxHideTimer = setTimeout(function () {
+        ajaxHideTimer = null;
+        if ($overlay.hasClass("closed")) {
+          $overlay.html("");
+          $overlay.hide();
+        }
+      }, isReducedMotion() ? 60 : 340);
     }
 
     $(".ajax-page-load").each(function () {

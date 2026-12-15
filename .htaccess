@@ -3,6 +3,10 @@ RewriteEngine On
 # Forward Authorization header to PHP on shared hosting (InfinityFree / Apache CGI)
 RewriteCond %{HTTP:Authorization} .
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# Route renamed or custom .html pages through api.php?action=render_page
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^([a-zA-Z0-9_-]+\.html)$ api.php?action=render_page&file=$1 [L,QSA]
 </IfModule>
 
 <FilesMatch "^(\.env|\.env\.example|\.htaccess|package\.json|package-lock\.json|tsconfig\.json|server\.ts)$">

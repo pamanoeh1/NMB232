@@ -20,7 +20,7 @@
     }
   })();
 
-  var currentView = "articles"; // "articles" | "gallery" | "rapot" | "colors" | "content" | "sync" | "security" | "cloudflare"
+  var currentView = "articles"; // "articles" | "gallery" | "rapot" | "colors" | "pages" | "content" | "sync" | "security" | "cloudflare"
   var activeSection = "all";
   var filterType = "all";
   var searchQuery = "";
@@ -36,6 +36,10 @@
   var selectedGalleryId = "";
   var gallerySearchQuery = "";
   var galleryCatFilter = "all";
+
+  var selectedHtmlPageId = "";
+  var pageSearchQuery = "";
+  var pageGroupFilter = "all";
 
   var rapotSubTab = "links"; // "links" | "puteri" | "putera"
   var rapotLinksDraft = null;
@@ -54,7 +58,7 @@
 
   var state = store.loadFromStorage(safeStorage());
   if (!state.collections) {
-    state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {} };
+    state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {}, htmlPages: [] };
   }
 
   function safeStorage() {
@@ -408,7 +412,7 @@
 
   function ensureCollectionsState() {
     if (!state.collections || typeof state.collections !== "object") {
-      state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {} };
+      state.collections = { articles: [], gallery: [], rapotHeading: "", rapotLinks: [], rapotPages: {}, themeColors: {}, htmlPages: [] };
     }
     if (!Array.isArray(state.collections.articles)) state.collections.articles = [];
     if (!Array.isArray(state.collections.gallery)) state.collections.gallery = [];
@@ -416,6 +420,7 @@
     if (!Array.isArray(state.collections.rapotLinks)) state.collections.rapotLinks = [];
     if (!state.collections.rapotPages || typeof state.collections.rapotPages !== "object") state.collections.rapotPages = {};
     if (!state.collections.themeColors || typeof state.collections.themeColors !== "object") state.collections.themeColors = {};
+    if (!Array.isArray(state.collections.htmlPages)) state.collections.htmlPages = [];
   }
 
   function getTotalChangeCount() {
@@ -425,6 +430,7 @@
     count += c.articles.length;
     count += c.gallery.length;
     count += c.rapotLinks.length;
+    count += c.htmlPages.length;
     if (c.rapotHeading) count += 1;
     if (c.rapotPages.puteri) count += 1;
     if (c.rapotPages.putera) count += 1;
@@ -538,6 +544,9 @@
     var activeColorsCount = store.hasThemeColorsData(state.collections && state.collections.themeColors)
       ? Object.keys(store.sanitizeThemeColors(state.collections.themeColors)).length
       : 0;
+    var activePagesCount = typeof store.getEffectiveHtmlPages === "function"
+      ? store.getEffectiveHtmlPages(state).filter(function (p) { return !p.deleted; }).length
+      : 0;
 
     var webItemsHtml =
       '<button type="button" class="adm-nav-item ' + (currentView === "articles" ? "active" : "") + '" data-nav-view="articles">' +
@@ -551,6 +560,10 @@
       '<button type="button" class="adm-nav-item ' + (currentView === "rapot" ? "active" : "") + '" data-nav-view="rapot">' +
       '  <span class="adm-nav-item-left"><i class="fas fa-file-signature"></i><span>Pengisian Rapot</span></span>' +
       '  <span class="adm-nav-count">' + activeRapotCount + '</span>' +
+      '</button>' +
+      '<button type="button" class="adm-nav-item ' + (currentView === "pages" ? "active" : "") + '" data-nav-view="pages">' +
+      '  <span class="adm-nav-item-left"><i class="fas fa-file-code"></i><span>Halaman HTML &amp; SEO</span></span>' +
+      '  <span class="adm-nav-count">' + activePagesCount + '</span>' +
       '</button>' +
       '<button type="button" class="adm-nav-item ' + (currentView === "colors" ? "active" : "") + '" data-nav-view="colors">' +
       '  <span class="adm-nav-item-left"><i class="fas fa-palette"></i><span>Warna & Tema</span></span>' +
@@ -653,6 +666,9 @@
     } else if (currentView === "rapot") {
       viewTitle = "Kelola Pengisian Rapot";
       crumbTail = "Pengisian Rapot";
+    } else if (currentView === "pages") {
+      viewTitle = "Kelola File HTML & Metadata SEO";
+      crumbTail = "Halaman HTML & SEO";
     } else if (currentView === "colors") {
       viewTitle = "Pengaturan Warna & Tema";
       crumbTail = "Warna & Tema";
@@ -683,6 +699,7 @@
     if (currentView === "articles") renderArticlesWorkspace(ws);
     else if (currentView === "gallery") renderGalleryWorkspace(ws);
     else if (currentView === "rapot") renderRapotWorkspace(ws);
+    else if (currentView === "pages") renderPagesWorkspace(ws);
     else if (currentView === "colors") renderColorsWorkspace(ws);
     else if (currentView === "content") renderContentWorkspace(ws, catalog);
     else if (currentView === "sync") renderSyncWorkspace(ws);
@@ -2753,6 +2770,495 @@
       renderSidebar(store.scanEditableCatalog(document));
       renderColorsWorkspace(ws);
     });
+  }
+
+  function buildStandaloneHtmlForDownload(baseHtml, pageRec) {
+    var docTitle = escapeHtml(pageRec.title || pageRec.label || "PSB NMB 232");
+    var htmlLang = escapeAttr(pageRec.htmlLang || "en");
+    var html = String(baseHtml || "");
+    if (/<html[^>]*>/i.test(html)) {
+      html = html.replace(/<html([^>]*)>/i, function (_m, attrs) {
+        if (/\blang\s*=/i.test(attrs)) {
+          return "<html" + attrs.replace(/\blang\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/i, 'lang="' + htmlLang + '"') + ">";
+        }
+        return '<html lang="' + htmlLang + '"' + attrs + ">";
+      });
+    }
+    if (/<title>[\s\S]*?<\/title>/i.test(html)) {
+      html = html.replace(/<title>[\s\S]*?<\/title>/i, "<title>" + docTitle + "</title>");
+    }
+    function replaceOrAppendMeta(attrName, attrVal, contentVal) {
+      var re = new RegExp('<meta\\s+[^>]*' + attrName + '=["\']' + attrVal + '["\'][^>]*>', "i");
+      if (!contentVal) return;
+      var tag = '<meta ' + attrName + '="' + attrVal + '" content="' + escapeAttr(contentVal) + '" />';
+      if (re.test(html)) html = html.replace(re, tag);
+      else html = html.replace(/<\/head>/i, "    " + tag + "\n  </head>");
+    }
+    replaceOrAppendMeta("name", "description", pageRec.description || "");
+    replaceOrAppendMeta("name", "keywords", pageRec.keywords || "");
+    replaceOrAppendMeta("name", "author", pageRec.author || "");
+    replaceOrAppendMeta("property", "og:title", pageRec.ogTitle || "");
+    replaceOrAppendMeta("property", "og:description", pageRec.ogDescription || "");
+    replaceOrAppendMeta("property", "og:image", pageRec.ogImage || "");
+    if (pageRec.favicon && store.isSafeUrl(pageRec.favicon)) {
+      html = html.replace(/<link\s+rel=["'](?:shortcut\s+)?icon["'][^>]*>/i, '<link rel="shortcut icon" href="' + escapeAttr(pageRec.favicon) + '">');
+    }
+    if (!pageRec.isDefault) {
+      if (pageRec.customHeading) {
+        html = html.replace(/(<h2[^>]*class=["'][^"']*entry-title[^"']*["'][^>]*>)[\s\S]*?(<\/h2>)/i, "$1" + escapeHtml(pageRec.customHeading) + "$2");
+      }
+      if (pageRec.customBodyHtml) {
+        html = html.replace(/(<div[^>]*class=["'][^"']*Teks_Sejarah[^"']*["'][^>]*>)[\s\S]*?(<\/div>)/i, "$1\n" + store.sanitizeSafeHtml(pageRec.customBodyHtml) + "\n$2");
+      }
+    }
+    return html;
+  }
+
+  function renderPagesWorkspace(ws) {
+    ensureCollectionsState();
+    var allPages = store.getEffectiveHtmlPages(state).filter(function (p) { return !p.deleted; });
+    var filtered = allPages.filter(function (pg) {
+      if (pageGroupFilter !== "all" && pg.group !== pageGroupFilter) return false;
+      if (pageSearchQuery) {
+        var q = pageSearchQuery.toLowerCase();
+        var hay = [pg.fileName, pg.sourceFile || "", pg.label, pg.title, pg.description].join(" ").toLowerCase();
+        if (hay.indexOf(q) === -1) return false;
+      }
+      return true;
+    });
+
+    if (!selectedHtmlPageId || !filtered.some(function (p) { return p.id === selectedHtmlPageId; })) {
+      selectedHtmlPageId = filtered.length > 0 ? filtered[0].id : "";
+    }
+
+    var selectedPage = null;
+    for (var i = 0; i < allPages.length; i++) {
+      if (allPages[i].id === selectedHtmlPageId) {
+        selectedPage = allPages[i];
+        break;
+      }
+    }
+
+    var listHtml = "";
+    if (filtered.length === 0) {
+      listHtml = '<div class="adm-picker-row"><div class="adm-picker-sub">Tidak ada halaman HTML yang cocok dengan filter.</div></div>';
+    } else {
+      for (var j = 0; j < filtered.length; j++) {
+        var pg = filtered[j];
+        var isRenamed = Boolean(pg.isDefault && pg.sourceFile && pg.fileName.toLowerCase() !== pg.sourceFile.toLowerCase());
+        var tagCls = !pg.isDefault ? "new" : (pg.overridden ? "edited" : "");
+        var tagTxt = !pg.isDefault ? "Halaman Baru" : (isRenamed ? "Diubah Nama" : (pg.overridden ? "Diubah SEO" : "Bawaan"));
+        var subLine = pg.fileName + (isRenamed ? " (asal: " + pg.sourceFile + ")" : "") + " · " + (pg.title || "PSB NMB 232");
+        listHtml +=
+          '<div class="adm-picker-row ' + (pg.id === selectedHtmlPageId ? "selected" : "") + '" data-select-page="' + escapeAttr(pg.id) + '">' +
+          '  <div>' +
+          '    <div class="adm-picker-title">' + escapeHtml(pg.label || pg.fileName) + '</div>' +
+          '    <div class="adm-picker-sub">' + escapeHtml(subLine) + '</div>' +
+          '  </div>' +
+          '  <span class="adm-tag ' + tagCls + '">' + tagTxt + '</span>' +
+          '</div>';
+      }
+    }
+
+    var formHtml = "";
+    var sideHtml = "";
+    if (!selectedPage) {
+      formHtml = '<p>Pilih halaman HTML di daftar atau klik <strong>+ Buat Halaman HTML</strong>.</p>';
+    } else {
+      var isIndexFile = selectedPage.sourceFile === "index.html";
+      var langOpts = [
+        { val: "id", lbl: "Indonesia (id)" },
+        { val: "en", lbl: "Inggris (en)" },
+        { val: "ar", lbl: "Arab (ar)" },
+      ].map(function (o) {
+        var sel = (selectedPage.htmlLang || "en") === o.val ? " selected" : "";
+        return '<option value="' + o.val + '"' + sel + '>' + escapeHtml(o.lbl) + '</option>';
+      }).join("");
+
+      formHtml =
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-filename">Nama File HTML (.html)</label>' +
+        '    <input id="adm-pg-filename" type="text" class="adm-input" value="' + escapeAttr(selectedPage.fileName) + '" ' + (isIndexFile ? "disabled" : "") + ' placeholder="contoh: info-pendaftaran.html" />' +
+        '    <div class="adm-hint-muted" id="adm-pg-filename-hint">' +
+        (isIndexFile
+          ? 'Beranda utama <code>index.html</code> tetap dipertahankan agar domain utama selalu dapat diakses.'
+          : 'URL aktif: <code id="adm-pg-url-preview">/' + escapeHtml(selectedPage.fileName) + '</code> (huruf, angka, <code>-</code>, atau <code>_</code>)') +
+        '    </div>' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-label">Label Halaman di Admin</label>' +
+        '    <input id="adm-pg-label" type="text" class="adm-input" value="' + escapeAttr(selectedPage.label || "") + '" placeholder="Misal: Pengisian Rapot Putera" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-title">Judul Tab Browser (&lt;title&gt;)</label>' +
+        '    <input id="adm-pg-title" type="text" class="adm-input" value="' + escapeAttr(selectedPage.title || "") + '" placeholder="Misal: Pengisian Rapot Putera — PSB NMB 232" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-lang">Bahasa Dokumen (&lt;html lang&gt;)</label>' +
+        '    <select id="adm-pg-lang" class="adm-select">' + langOpts + '</select>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-field">' +
+        '  <label for="adm-pg-desc">Deskripsi Meta SEO (&lt;meta name="description"&gt;)</label>' +
+        '  <textarea id="adm-pg-desc" class="adm-textarea" style="min-height:72px;">' + escapeHtml(selectedPage.description || "") + '</textarea>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-keywords">Kata Kunci SEO (&lt;meta name="keywords"&gt;)</label>' +
+        '    <input id="adm-pg-keywords" type="text" class="adm-input" value="' + escapeAttr(selectedPage.keywords || "") + '" placeholder="pesantren, barabai, nurul muhibbin" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-author">Pengelola / Penulis (&lt;meta name="author"&gt;)</label>' +
+        '    <input id="adm-pg-author" type="text" class="adm-input" value="' + escapeAttr(selectedPage.author || "") + '" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-og-title">Judul Share Sosial (og:title, opsional)</label>' +
+        '    <input id="adm-pg-og-title" type="text" class="adm-input" value="' + escapeAttr(selectedPage.ogTitle || "") + '" placeholder="Kosongkan untuk mengikuti judul tab" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-favicon">Ikon Tab / Favicon URL</label>' +
+        '    <input id="adm-pg-favicon" type="text" class="adm-input" value="' + escapeAttr(selectedPage.favicon || "50P.png") + '" placeholder="50P.png" />' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-form-row">' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-og-desc">Deskripsi Share Sosial (og:description)</label>' +
+        '    <input id="adm-pg-og-desc" type="text" class="adm-input" value="' + escapeAttr(selectedPage.ogDescription || "") + '" />' +
+        '  </div>' +
+        '  <div class="adm-field">' +
+        '    <label for="adm-pg-og-img">Gambar Share / Banner (og:image URL)</label>' +
+        '    <input id="adm-pg-og-img" type="text" class="adm-input" value="' + escapeAttr(selectedPage.ogImage || "") + '" placeholder="img/blog/blog_post_1.jpg" />' +
+        '  </div>' +
+        '</div>' +
+        (!selectedPage.isDefault
+          ? '<div class="adm-field">' +
+            '  <label for="adm-pg-heading">Judul Konten Halaman (H2)</label>' +
+            '  <input id="adm-pg-heading" type="text" class="adm-input" value="' + escapeAttr(selectedPage.customHeading || "") + '" placeholder="Judul utama di dalam halaman baru" />' +
+            '</div>' +
+            '<div class="adm-field">' +
+            '  <label for="adm-pg-body">Isi Halaman HTML Kustom</label>' +
+            '  <div class="adm-editor-box">' +
+            '    <div class="adm-editor-tools">' +
+            '      <button type="button" class="adm-tool-btn" data-pg-tag="p">&lt;p&gt;</button>' +
+            '      <button type="button" class="adm-tool-btn" data-pg-tag="h3">&lt;h3&gt;</button>' +
+            '      <button type="button" class="adm-tool-btn" data-pg-tag="strong">Tebal</button>' +
+            '      <button type="button" class="adm-tool-btn" data-pg-tag="ul">Daftar</button>' +
+            '      <button type="button" class="adm-tool-btn" data-pg-tag="a">Tautan</button>' +
+            '    </div>' +
+            '    <textarea id="adm-pg-body" class="adm-textarea" style="min-height:160px;">' + escapeHtml(selectedPage.customBodyHtml || "") + '</textarea>' +
+            '  </div>' +
+            '</div>'
+          : "");
+
+      sideHtml =
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Pratinjau Tab &amp; Pencarian</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-seo-tab-preview">' +
+        '      <img id="adm-pg-tab-icon" src="' + escapeAttr(selectedPage.favicon || "50P.png") + '" alt="" />' +
+        '      <span id="adm-pg-tab-title">' + escapeHtml(selectedPage.title || "PSB NMB 232") + '</span>' +
+        '    </div>' +
+        '    <div class="adm-seo-snippet" id="adm-pg-seo-snippet">' +
+        '      <div class="adm-seo-url" id="adm-pg-seo-url">https://psb-nmb-232.pages.dev/' + escapeHtml(selectedPage.fileName) + '</div>' +
+        '      <div class="adm-seo-title" id="adm-pg-seo-title">' + escapeHtml(selectedPage.title || "PSB NMB 232") + '</div>' +
+        '      <div class="adm-seo-desc" id="adm-pg-seo-desc">' + escapeHtml(selectedPage.description || "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai") + '</div>' +
+        '    </div>' +
+        '    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">' +
+        '      <a id="adm-pg-open-link" class="adm-btn sm cyan" href="' + escapeAttr(selectedPage.fileName) + '" target="_blank" rel="noopener noreferrer" style="flex:1;"><i class="fas fa-external-link-alt"></i> Buka Halaman</a>' +
+        '      <button type="button" class="adm-btn sm green" id="adm-pg-download-btn" style="flex:1;"><i class="fas fa-download"></i> Unduh .html</button>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Gambar Share / Banner</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-img-preview-wrap"><img id="adm-pg-preview" class="adm-img-preview" src="' + escapeAttr(selectedPage.ogImage || "img/blog/blog_post_1.jpg") + '" alt="Pratinjau OG" /></div>' +
+        '    <label class="adm-upload-btn-label" for="adm-pg-file"><i class="fas fa-upload"></i><span>Unggah Gambar Share</span></label>' +
+        '    <input id="adm-pg-file" type="file" accept="image/*" style="display:none;" />' +
+        '    <div class="adm-hint-muted" id="adm-pg-upload-note">Gambar tampil saat tautan halaman dibagikan.</div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="adm-card">' +
+        '  <div class="adm-card-head"><h4 class="adm-card-title">Informasi File HTML</h4></div>' +
+        '  <div class="adm-card-body">' +
+        '    <div class="adm-kv-list">' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">File Aktif</span><span class="adm-kv-val">' + escapeHtml(selectedPage.fileName) + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">File / Templat Asal</span><span class="adm-kv-val">' + escapeHtml(selectedPage.sourceFile || "artikel.html") + '</span></div>' +
+        '      <div class="adm-kv-row"><span class="adm-kv-key">Status</span><span class="adm-kv-val">' + (!selectedPage.isDefault ? "Halaman Kustom" : (selectedPage.overridden ? "Sudah Dimodifikasi" : "Bawaan Asli")) + '</span></div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    var groupFilters = [
+      { key: "all", label: "Semua" },
+      { key: "utama", label: "Utama" },
+      { key: "rapot", label: "Rapot" },
+      { key: "artikel", label: "Artikel" },
+      { key: "galeri", label: "Galeri" },
+      { key: "kustom", label: "Kustom" },
+    ].map(function (gf) {
+      return '<button type="button" class="adm-btn sm ' + (pageGroupFilter === gf.key ? "active" : "") + '" data-pg-group="' + gf.key + '">' + gf.label + '</button>';
+    }).join("");
+
+    ws.innerHTML =
+      '<div class="adm-workspace-grid">' +
+      '  <div class="adm-card accent-green">' +
+      '    <div class="adm-card-head">' +
+      '      <button type="button" class="adm-btn green sm" id="adm-pg-add-btn"><i class="fas fa-plus"></i> Buat Halaman HTML</button>' +
+      '      <div class="adm-filter-group">' + groupFilters + '</div>' +
+      '    </div>' +
+      '    <div class="adm-card-body">' +
+      '      <div class="adm-toolbar">' +
+      '        <div class="adm-search-wrap"><input id="adm-pg-search" type="search" class="adm-input" placeholder="Cari nama file .html, label, atau judul halaman..." value="' + escapeAttr(pageSearchQuery) + '" /></div>' +
+      '      </div>' +
+      '      <div class="adm-item-picker" id="adm-pg-list">' + listHtml + '</div>' +
+      '      <div id="adm-pg-form-wrap">' + formHtml + '</div>' +
+      '    </div>' +
+      '    <div class="adm-card-footer">' +
+      '      <div>' +
+      (selectedPage && !selectedPage.isDefault
+        ? '<button type="button" class="adm-btn red" id="adm-pg-del-btn"><i class="fas fa-trash-alt"></i> Hapus Halaman</button>'
+        : (selectedPage && selectedPage.overridden
+          ? '<button type="button" class="adm-btn" id="adm-pg-revert-btn"><i class="fas fa-undo"></i> Kembalikan Asli</button>'
+          : "")) +
+      '      </div>' +
+      '      <button type="button" class="adm-btn cyan" id="adm-pg-save-btn" ' + (!selectedPage ? "disabled" : "") + '><i class="fas fa-save"></i> <span>Simpan Halaman HTML</span></button>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="adm-side-stack">' + sideHtml + '</div>' +
+      '</div>';
+
+    document.getElementById("adm-pg-add-btn").addEventListener("click", async function () {
+      var suffix = String(Date.now()).slice(-5);
+      var newId = "page-custom-" + suffix;
+      var newFile = "halaman-" + suffix + ".html";
+      var newRec = {
+        id: newId,
+        sourceFile: "artikel.html",
+        fileName: newFile,
+        group: "kustom",
+        deleted: false,
+        label: "Halaman Baru " + suffix,
+        title: "Halaman Informasi — PSB NMB 232",
+        description: "Informasi resmi Pondok Pesantren Nurul Muhibbin Barabai",
+        keywords: "pesantren, nurul muhibbin, informasi",
+        author: "Pondok Pesantren Nurul Muhibbin Barabai",
+        favicon: "50P.png",
+        htmlLang: "id",
+        ogTitle: "",
+        ogDescription: "",
+        ogImage: "img/blog/blog_post_1.jpg",
+        customHeading: "Judul Halaman Informasi Baru",
+        customBodyHtml: "<p>Tulis isi halaman HTML kustom di sini.</p>",
+      };
+      state.collections.htmlPages.unshift(newRec);
+      selectedHtmlPageId = newId;
+      pageGroupFilter = "all";
+      pageSearchQuery = "";
+      persistLocal(true);
+      if (isServerAuthenticated()) await syncToServer();
+      else showMessage("Halaman HTML baru ditambahkan (" + newFile + "). Silakan sesuaikan lalu klik Simpan Halaman HTML.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderPagesWorkspace(ws);
+    });
+
+    var gBtns = ws.querySelectorAll("[data-pg-group]");
+    for (var gb = 0; gb < gBtns.length; gb++) {
+      gBtns[gb].addEventListener("click", function () {
+        pageGroupFilter = this.getAttribute("data-pg-group") || "all";
+        renderPagesWorkspace(ws);
+      });
+    }
+
+    document.getElementById("adm-pg-search").addEventListener("input", function () {
+      pageSearchQuery = this.value;
+      renderPagesWorkspace(ws);
+    });
+
+    var rowEls = ws.querySelectorAll("[data-select-page]");
+    for (var rp = 0; rp < rowEls.length; rp++) {
+      rowEls[rp].addEventListener("click", function () {
+        selectedHtmlPageId = this.getAttribute("data-select-page") || "";
+        renderPagesWorkspace(ws);
+      });
+    }
+
+    if (!selectedPage) return;
+
+    bindImageUploadControls("adm-pg-og-img", "adm-pg-preview", "adm-pg-file", "adm-pg-upload-note");
+
+    function updateLiveSeoPreview() {
+      var fnInput = document.getElementById("adm-pg-filename");
+      var normalizedFn = store.normalizeHtmlFileName(fnInput ? fnInput.value : selectedPage.fileName) || selectedPage.fileName;
+      var urlPrev = document.getElementById("adm-pg-url-preview");
+      if (urlPrev) {
+        var validNorm = store.normalizeHtmlFileName(fnInput ? fnInput.value : "");
+        urlPrev.textContent = validNorm ? ("/" + validNorm) : "(nama file belum valid)";
+      }
+      var titleVal = (document.getElementById("adm-pg-title").value || "").trim() || "PSB NMB 232";
+      var descVal = (document.getElementById("adm-pg-desc").value || "").trim() || "Pendaftaran santri baru Pondok Pesantren Nurul Muhibbin Barabai";
+      var favVal = (document.getElementById("adm-pg-favicon").value || "").trim() || "50P.png";
+
+      var tabTitle = document.getElementById("adm-pg-tab-title");
+      if (tabTitle) tabTitle.textContent = titleVal;
+      var tabIcon = document.getElementById("adm-pg-tab-icon");
+      if (tabIcon && store.isSafeUrl(favVal)) tabIcon.src = favVal;
+      var seoUrl = document.getElementById("adm-pg-seo-url");
+      if (seoUrl) seoUrl.textContent = window.location.origin + "/" + normalizedFn;
+      var seoTitle = document.getElementById("adm-pg-seo-title");
+      if (seoTitle) seoTitle.textContent = titleVal;
+      var seoDesc = document.getElementById("adm-pg-seo-desc");
+      if (seoDesc) seoDesc.textContent = descVal;
+    }
+
+    ["adm-pg-filename", "adm-pg-title", "adm-pg-desc", "adm-pg-favicon"].forEach(function (fid) {
+      var el = document.getElementById(fid);
+      if (el) el.addEventListener("input", updateLiveSeoPreview);
+    });
+    updateLiveSeoPreview();
+
+    var bodyTa = document.getElementById("adm-pg-body");
+    if (bodyTa) {
+      var tagBtns = ws.querySelectorAll("[data-pg-tag]");
+      for (var tb = 0; tb < tagBtns.length; tb++) {
+        tagBtns[tb].addEventListener("click", function () {
+          var t = this.getAttribute("data-pg-tag");
+          if (t === "p") insertTextareaSnippet(bodyTa, "<p>", "</p>\n", "Paragraf baru");
+          else if (t === "h3") insertTextareaSnippet(bodyTa, "<h3>", "</h3>\n", "Subjudul");
+          else if (t === "strong") insertTextareaSnippet(bodyTa, "<strong>", "</strong>", "teks tebal");
+          else if (t === "ul") insertTextareaSnippet(bodyTa, "<ul>\n  <li>", "</li>\n</ul>\n", "Item daftar");
+          else if (t === "a") insertTextareaSnippet(bodyTa, '<a href="https://">', "</a>", "Teks tautan");
+        });
+      }
+    }
+
+    document.getElementById("adm-pg-download-btn").addEventListener("click", async function () {
+      var fnVal = selectedPage.sourceFile === "index.html"
+        ? "index.html"
+        : store.normalizeHtmlFileName(document.getElementById("adm-pg-filename").value);
+      if (!fnVal) {
+        showMessage("Nama file HTML tidak valid sebelum diunduh.", true);
+        return;
+      }
+      try {
+        var tplName = selectedPage.sourceFile || "artikel.html";
+        var resp = await fetch(tplName);
+        if (!resp.ok) throw new Error("Gagal mengambil templat HTML.");
+        var baseHtml = await resp.text();
+        var draftRec = {
+          isDefault: selectedPage.isDefault,
+          fileName: fnVal,
+          label: document.getElementById("adm-pg-label").value.trim(),
+          title: document.getElementById("adm-pg-title").value.trim(),
+          htmlLang: document.getElementById("adm-pg-lang").value,
+          description: document.getElementById("adm-pg-desc").value.trim(),
+          keywords: document.getElementById("adm-pg-keywords").value.trim(),
+          author: document.getElementById("adm-pg-author").value.trim(),
+          ogTitle: document.getElementById("adm-pg-og-title").value.trim(),
+          ogDescription: document.getElementById("adm-pg-og-desc").value.trim(),
+          ogImage: document.getElementById("adm-pg-og-img").value.trim(),
+          favicon: document.getElementById("adm-pg-favicon").value.trim() || "50P.png",
+          customHeading: document.getElementById("adm-pg-heading") ? document.getElementById("adm-pg-heading").value.trim() : "",
+          customBodyHtml: bodyTa ? bodyTa.value : "",
+        };
+        var outHtml = buildStandaloneHtmlForDownload(baseHtml, draftRec);
+        var blob = new Blob([outHtml], { type: "text/html;charset=utf-8" });
+        var dlUrl = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = dlUrl;
+        link.download = fnVal;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(dlUrl);
+        showMessage("File " + fnVal + " berhasil diunduh.", false);
+      } catch (err) {
+        showMessage(err.message || "Gagal mengunduh file HTML.", true);
+      }
+    });
+
+    document.getElementById("adm-pg-save-btn").addEventListener("click", async function () {
+      var rawFn = document.getElementById("adm-pg-filename").value;
+      var normalizedFn = selectedPage.sourceFile === "index.html" ? "index.html" : store.normalizeHtmlFileName(rawFn);
+      if (!normalizedFn) {
+        showMessage("Nama file HTML tidak valid. Gunakan huruf, angka, '-' atau '_' (tanpa spasi/garis miring), akhiri dengan .html.", true);
+        return;
+      }
+      var dup = allPages.find(function (other) {
+        return other.id !== selectedPage.id && !other.deleted && other.fileName.toLowerCase() === normalizedFn.toLowerCase();
+      });
+      if (dup) {
+        showMessage('Nama file "' + normalizedFn + '" sudah dipakai oleh "' + (dup.label || dup.fileName) + '".', true);
+        return;
+      }
+      var favVal = document.getElementById("adm-pg-favicon").value.trim() || "50P.png";
+      var ogImgVal = document.getElementById("adm-pg-og-img").value.trim();
+      if (!store.isSafeUrl(favVal) || !store.isSafeUrl(ogImgVal)) {
+        showMessage("URL favicon atau gambar share tidak valid / tidak aman.", true);
+        return;
+      }
+
+      var updated = {
+        id: selectedPage.id,
+        sourceFile: selectedPage.sourceFile || "artikel.html",
+        fileName: normalizedFn,
+        group: selectedPage.group || "kustom",
+        deleted: false,
+        label: document.getElementById("adm-pg-label").value.trim() || normalizedFn,
+        title: document.getElementById("adm-pg-title").value.trim() || "PSB NMB 232",
+        description: document.getElementById("adm-pg-desc").value.trim(),
+        keywords: document.getElementById("adm-pg-keywords").value.trim(),
+        author: document.getElementById("adm-pg-author").value.trim(),
+        favicon: favVal,
+        htmlLang: document.getElementById("adm-pg-lang").value || "en",
+        ogTitle: document.getElementById("adm-pg-og-title").value.trim(),
+        ogDescription: document.getElementById("adm-pg-og-desc").value.trim(),
+        ogImage: ogImgVal,
+        customHeading: document.getElementById("adm-pg-heading") ? document.getElementById("adm-pg-heading").value.trim() : "",
+        customBodyHtml: bodyTa ? store.sanitizeSafeHtml(bodyTa.value) : "",
+      };
+
+      var idx = state.collections.htmlPages.findIndex(function (x) { return x.id === selectedPage.id; });
+      if (idx >= 0) state.collections.htmlPages[idx] = updated;
+      else state.collections.htmlPages.unshift(updated);
+
+      persistLocal(true);
+      if (isServerAuthenticated()) await syncToServer();
+      else showMessage("Pengaturan file HTML (" + normalizedFn + ") disimpan di LocalStorage.", false);
+      renderSidebar(store.scanEditableCatalog(document));
+      renderPagesWorkspace(ws);
+    });
+
+    var delPgBtn = document.getElementById("adm-pg-del-btn");
+    if (delPgBtn) {
+      delPgBtn.addEventListener("click", async function () {
+        state.collections.htmlPages = state.collections.htmlPages.filter(function (x) { return x.id !== selectedPage.id; });
+        selectedHtmlPageId = "";
+        persistLocal(true);
+        if (isServerAuthenticated()) await syncToServer();
+        else showMessage("Halaman HTML kustom dihapus.", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderPagesWorkspace(ws);
+      });
+    }
+
+    var revPgBtn = document.getElementById("adm-pg-revert-btn");
+    if (revPgBtn) {
+      revPgBtn.addEventListener("click", async function () {
+        state.collections.htmlPages = state.collections.htmlPages.filter(function (x) { return x.id !== selectedPage.id; });
+        persistLocal(true);
+        if (isServerAuthenticated()) await syncToServer();
+        else showMessage("File HTML dikembalikan ke nama dan metadata asli (" + (selectedPage.sourceFile || selectedPage.fileName) + ").", false);
+        renderSidebar(store.scanEditableCatalog(document));
+        renderPagesWorkspace(ws);
+      });
+    }
   }
 
   function renderSyncWorkspace(ws) {
