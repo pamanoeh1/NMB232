@@ -488,23 +488,107 @@
   color: #8a2424;
 }
 
-/* Auth Box (clean light card centered inside workspace) */
+/* Centered Modal Popup Mode for Login Before Switching to Admin Dashboard */
+#psb-admin-backdrop.auth-popup-mode {
+  background: rgba(15, 23, 42, 0.56);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+#psb-admin-backdrop.auth-popup-mode .adm-topbar,
+#psb-admin-backdrop.auth-popup-mode .adm-sidebar {
+  display: none !important;
+}
+
+#psb-admin-backdrop.auth-popup-mode .adm-shell {
+  width: 100%;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+#psb-admin-backdrop.auth-popup-mode .adm-main {
+  background: transparent;
+  overflow: visible;
+  padding: 0;
+  width: 100%;
+  max-width: 460px;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+/* Auth Box (clean light popup card) */
 .adm-auth-card {
+  position: relative;
   max-width: 460px;
   width: 100%;
-  margin: 32px auto;
+  margin: 0 auto;
   background: #ffffff;
   border-top: 3px solid #00c0ef;
-  border-radius: 4px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.1);
-  padding: 24px;
+  border-radius: 6px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.3);
+  padding: 26px 26px 24px;
+  animation: psbAuthPopupIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .adm-auth-card h4 {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 600;
-  margin-bottom: 8px;
+  margin: 0 0 8px;
+  padding-right: 34px;
   color: #2c3e50;
+}
+
+#psb-admin-backdrop .adm-auth-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6b7280;
+  font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+#psb-admin-backdrop .adm-auth-close:hover,
+#psb-admin-backdrop .adm-auth-close:focus {
+  background: #f3f4f6;
+  color: #111827;
+  border: 0;
+}
+
+.adm-auth-card .psb-adm-msg {
+  margin-bottom: 12px;
+}
+
+@keyframes psbAuthPopupIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-auth-card {
+    animation: none;
+  }
 }
 
 /* Two-column OpenSID Card Layout */

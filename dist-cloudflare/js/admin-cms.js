@@ -316,6 +316,11 @@
     document.body.appendChild(inspectBanner);
 
     document.getElementById("psb-adm-close-btn").addEventListener("click", closeDashboard);
+    backdrop.addEventListener("click", function (ev) {
+      if (backdrop.classList.contains("auth-popup-mode") && ev.target === backdrop) {
+        closeDashboard();
+      }
+    });
     document.getElementById("adm-burger-btn").addEventListener("click", function () {
       if (window.innerWidth <= 768) {
         mobileSidebarOpen = !mobileSidebarOpen;
@@ -478,15 +483,24 @@
     ensureDashboardDom();
     enableInspectMode(false);
     var backdrop = document.getElementById("psb-admin-backdrop");
-    backdrop.classList.add("open");
     applySidebarClasses();
     await probeEndpoint();
     renderDashboard();
+    backdrop.classList.add("open");
+    if (!isUnlocked()) {
+      var passInput = document.getElementById("psb-login-pass") || document.getElementById("psb-setup-pass");
+      if (passInput && typeof passInput.focus === "function") {
+        setTimeout(function () { passInput.focus(); }, 60);
+      }
+    }
   }
 
   function closeDashboard() {
     var backdrop = document.getElementById("psb-admin-backdrop");
-    if (backdrop) backdrop.classList.remove("open");
+    if (backdrop) {
+      backdrop.classList.remove("open");
+      backdrop.classList.remove("auth-popup-mode");
+    }
     colorsDraft = null;
     applyCurrentState();
   }
@@ -640,18 +654,21 @@
     var catalog = store.scanEditableCatalog(document);
     renderSidebar(catalog);
 
+    var backdrop = document.getElementById("psb-admin-backdrop");
     var main = document.getElementById("psb-adm-main");
     var inspectBtn = document.getElementById("psb-adm-inspect-btn");
     var syncBtn = document.getElementById("psb-adm-sync-top-btn");
     if (!main) return;
 
     if (!isUnlocked()) {
+      if (backdrop) backdrop.classList.add("auth-popup-mode");
       inspectBtn.style.display = "none";
       syncBtn.style.display = "none";
       renderAuthView(main);
       return;
     }
 
+    if (backdrop) backdrop.classList.remove("auth-popup-mode");
     inspectBtn.style.display = "inline-flex";
     syncBtn.style.display = isServerAuthenticated() ? "inline-flex" : "none";
 
@@ -716,16 +733,27 @@
         '</div>';
     }
 
+    var closeBtnHtml =
+      '<button type="button" class="adm-auth-close" id="psb-auth-close-btn" aria-label="Tutup popup login" title="Tutup">' +
+      '  <i class="fas fa-times" aria-hidden="true"></i>' +
+      '</button>';
+
+    function bindAuthCloseButton() {
+      var btn = document.getElementById("psb-auth-close-btn");
+      if (btn) btn.addEventListener("click", closeDashboard);
+    }
+
     if (!backendAvailable) {
       main.innerHTML =
-        '<div class="adm-page-head"><h3 id="psb-admin-heading" class="adm-page-title">Masuk Admin Web</h3></div>' +
         '<div class="adm-auth-card">' +
+        closeBtnHtml +
         modeHint +
         '  <div id="psb-adm-msg" class="psb-adm-msg"></div>' +
-        '  <h4>Mode Lokal Browser (LocalStorage)</h4>' +
-        '  <p>Server API / Cloudflare D1 belum terhubung di sesi ini. Anda tetap bisa menyunting teks, gambar, dan tautan; semua perubahan tersimpan otomatis di <strong>LocalStorage</strong> browser Anda.</p>' +
+        '  <h4 id="psb-admin-heading">Login Administrator</h4>' +
+        '  <p>Server belum terhubung di sesi ini. Anda tetap bisa menyunting konten dan menyimpannya secara lokal di browser Anda.</p>' +
         '  <button type="button" class="adm-btn cyan" id="psb-adm-local-unlock" style="width:100%;"><i class="fas fa-unlock"></i> Buka Admin Dashboard</button>' +
         '</div>';
+      bindAuthCloseButton();
       document.getElementById("psb-adm-local-unlock").addEventListener("click", function () {
         localUnlocked = true;
         var ss = safeSessionStorage();
@@ -739,15 +767,16 @@
 
     if (!backendHasPassword) {
       main.innerHTML =
-        '<div class="adm-page-head"><h3 id="psb-admin-heading" class="adm-page-title">Pengaturan Awal Admin</h3></div>' +
         '<form class="adm-auth-card" id="psb-adm-setup-form">' +
+        closeBtnHtml +
         '  <div id="psb-adm-msg" class="psb-adm-msg"></div>' +
-        '  <h4>Atur Sandi Admin Pertama (' + escapeHtml(getBackendLabel()) + ')</h4>' +
-        '  <p>Belum ada sandi admin di database ' + escapeHtml(getBackendLabel()) + '. Buat sandi minimal 6 karakter untuk mengamankan dashboard.</p>' +
+        '  <h4 id="psb-admin-heading">Atur Sandi Admin Pertama</h4>' +
+        '  <p>Belum ada sandi admin yang diatur. Buat sandi minimal 6 karakter untuk mengamankan dashboard.</p>' +
         '  <div class="adm-field"><label for="psb-setup-pass">Sandi Admin Baru</label><input id="psb-setup-pass" type="password" class="adm-input" minlength="6" required autocomplete="new-password" /></div>' +
         '  <div class="adm-field"><label for="psb-setup-confirm">Konfirmasi Sandi</label><input id="psb-setup-confirm" type="password" class="adm-input" minlength="6" required autocomplete="new-password" /></div>' +
         '  <button type="submit" class="adm-btn green" style="width:100%;"><i class="fas fa-check"></i> Simpan & Masuk Dashboard</button>' +
         '</form>';
+      bindAuthCloseButton();
       document.getElementById("psb-adm-setup-form").addEventListener("submit", async function (ev) {
         ev.preventDefault();
         var pass = document.getElementById("psb-setup-pass").value.trim();
@@ -778,14 +807,15 @@
     }
 
     main.innerHTML =
-      '<div class="adm-page-head"><h3 id="psb-admin-heading" class="adm-page-title">Masuk Admin Web</h3></div>' +
       '<form class="adm-auth-card" id="psb-adm-login-form">' +
+      closeBtnHtml +
       '  <div id="psb-adm-msg" class="psb-adm-msg"></div>' +
-      '  <h4>Login Administrator (' + escapeHtml(getBackendLabel()) + ')</h4>' +
-      '  <p>Masukkan sandi admin untuk menyunting konten dan menyinkronkan perubahan ke ' + escapeHtml(getBackendLabel()) + '.</p>' +
+      '  <h4 id="psb-admin-heading">Login Administrator</h4>' +
+      '  <p>Masukkan sandi admin untuk menyunting konten dan menyinkronkan perubahan website.</p>' +
       '  <div class="adm-field"><label for="psb-login-pass">Sandi Admin</label><input id="psb-login-pass" type="password" class="adm-input" required autocomplete="current-password" /></div>' +
       '  <button type="submit" class="adm-btn cyan" style="width:100%;"><i class="fas fa-sign-in-alt"></i> Masuk Dashboard</button>' +
       '</form>';
+    bindAuthCloseButton();
     document.getElementById("psb-adm-login-form").addEventListener("submit", async function (ev) {
       ev.preventDefault();
       var pass = document.getElementById("psb-login-pass").value;
